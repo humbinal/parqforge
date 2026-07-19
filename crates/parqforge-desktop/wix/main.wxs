@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="windows-1252"?>
+<!--
+  ParqForge Windows 安装器（WiX v3，供 cargo-wix 使用）。
+
+  设计要点：
+    - perMachine 安装，目录布局：
+        C:\Program Files\ParqForge\ParqForge.exe   桌面 GUI
+        C:\Program Files\ParqForge\bin\pqx.exe      命令行 CLI
+    - CLI 目录 bin\ 加入系统 PATH（机器级），装完即可在终端直接用 `pqx`；卸载时移除。
+    - 全局 .parquet 关联：perMachine 下 ProgId/Extension 写入 HKLM\Software\Classes(=HKCR)，
+      对所有用户生效（取代旧的应用内 HKCU 关联；assoc.rs 已移除）。
+    - 开始菜单快捷方式（全体用户）。
+    - MajorUpgrade：新版覆盖旧版，标准「应用和功能」卸载项。
+    - 图标复用使用 build.rs 构建独立生成的 ParqForge.ico。
+
+  cargo-wix 注入的预处理变量：Version / CargoTargetBinDir / Platform / Profile。
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product
+      Id="*"
+      Name="ParqForge"
+      UpgradeCode="6F3A9C2E-8B4D-4E1A-9C7F-2D5E8A1B4C6D"
+      Manufacturer="humbinal"
+      Language="1033"
+      Codepage="1252"
+      Version="$(var.Version)">
+
+    <Package
+        Id="*"
+        Keywords="Installer"
+        Description="ParqForge - Parquet toolkit"
+        Manufacturer="humbinal"
+        InstallerVersion="450"
+        Languages="1033"
+        Compressed="yes"
+        InstallScope="perMachine"
+        SummaryCodepage="1252" />
+
+    <!-- 新版就地覆盖旧版；禁止降级安装。 -->
+    <MajorUpgrade
+        Schedule="afterInstallInitialize"
+        DowngradeErrorMessage="A newer version of ParqForge is already installed." />
+
+    <!-- high = LZX 高压缩（大窗口），显著减小内嵌 CAB 体积；默认 mszip 压缩弱、MSI 会明显偏大。 -->
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <!-- 复用 exe 内嵌图标：用于「应用和功能」列表与 .parquet 文件关联图标。 -->
+    <Icon Id="ParqForgeIcon" SourceFile="$(var.CargoTargetBinDir)\ParqForge.ico" />
+    <Property Id="ARPPRODUCTICON" Value="ParqForgeIcon" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/humbinal/parqforge" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/humbinal/parqforge" />
+
+    <!-- Installer wizard: welcome -> install directory -> confirmation -> progress -> finish. -->
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLDIR" />
+    <UI>
+      <UIRef Id="WixUI_InstallDir" />
+      <!-- WixUI_InstallDir includes LicenseAgreementDlg; bypass it in both directions. -->
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="2">1</Publish>
+      <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="2">1</Publish>
+    </UI>
+
+    <Feature Id="MainProgram" Title="ParqForge" Level="1" ConfigurableDirectory="INSTALLDIR">
+      <ComponentRef Id="ApplicationExe" />
+      <ComponentRef Id="CommandLine" />
+      <ComponentRef Id="StartMenuShortcut" />
+    </Feature>
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLDIR" Name="ParqForge">
+          <Component Id="ApplicationExe" Guid="*">
+            <File
+                Id="ParqForgeExe"
+                Name="ParqForge.exe"
+                Source="$(var.CargoTargetBinDir)\ParqForge.exe"
+                KeyPath="yes" />
+
+            <!-- 全局文件关联：perMachine → 注册进 HKLM\Software\Classes。
+                 非广告式 ProgId 的 Icon 引用的是 File 表（写 DefaultIcon "[#File],Index"），
+                 故指向 exe 的 File Id（ParqForgeExe）而非 Icon 元素。 -->
+            <ProgId
+                Id="ParqForge.parquet"
+                Description="Parquet File"
+                Icon="ParqForgeExe"
+                IconIndex="0"
+                Advertise="no">
+              <Extension Id="parquet" ContentType="application/vnd.apache.parquet">
+                <Verb Id="open" Command="Open" TargetFile="ParqForgeExe" Argument="&quot;%1&quot;" />
+              </Extension>
+            </ProgId>
+            <!-- 让 ParqForge 出现在 .parquet 的「打开方式」列表（即便系统未把它设为默认）。 -->
+            <RegistryValue
+                Root="HKLM"
+                Key="Software\Classes\.parquet\OpenWithProgids"
+                Name="ParqForge.parquet"
+                Value=""
+                Type="string" />
+            <!-- 「打开方式」显示名：显式声明 FriendlyAppName，优先级高于被 Windows MuiCache
+                 缓存的 exe FileDescription（升级安装时旧缓存不刷新，故需此权威覆盖）。 -->
+            <RegistryValue
+                Root="HKLM"
+                Key="Software\Classes\Applications\ParqForge.exe"
+                Name="FriendlyAppName"
+                Value="ParqForge"
+                Type="string" />
+            <RegistryValue
+                Root="HKLM"
+                Key="Software\Classes\Applications\ParqForge.exe\shell\open\command"
+                Value="&quot;[#ParqForgeExe]&quot; &quot;%1&quot;"
+                Type="string" />
+          </Component>
+
+          <!-- CLI：bin\pqx.exe，并把 bin 目录加入系统 PATH（卸载时移除）。 -->
+          <Directory Id="BINDIR" Name="bin">
+            <Component Id="CommandLine" Guid="*">
+              <File
+                  Id="PqxExe"
+                  Name="pqx.exe"
+                  Source="$(var.CargoTargetBinDir)\pqx.exe"
+                  KeyPath="yes" />
+              <Environment
+                  Id="UpdatePath"
+                  Name="PATH"
+                  Value="[BINDIR]"
+                  Permanent="no"
+                  Part="last"
+                  Action="set"
+                  System="yes" />
+            </Component>
+          </Directory>
+        </Directory>
+      </Directory>
+
+      <Directory Id="ProgramMenuFolder">
+        <Component Id="StartMenuShortcut" Guid="*">
+          <Shortcut
+              Id="ParqForgeShortcut"
+              Name="ParqForge"
+              Description="Parquet toolkit"
+              Target="[#ParqForgeExe]"
+              WorkingDirectory="INSTALLDIR"
+              Icon="ParqForgeIcon" />
+          <!-- 快捷方式属用户配置数据：KeyPath 必须落在 HKCU（否则 ICE38/43/57 报错），
+               即便整体是 perMachine 安装——这是 WiX 快捷方式的标准写法。 -->
+          <RegistryValue
+              Root="HKCU"
+              Key="Software\ParqForge"
+              Name="installed"
+              Type="integer"
+              Value="1"
+              KeyPath="yes" />
+        </Component>
+      </Directory>
+    </Directory>
+  </Product>
+</Wix>

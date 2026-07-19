@@ -1,0 +1,19 @@
+# winget 安装器清单（installer manifest）——面向 GUI 的 MSI。
+# 发布时需替换：
+#   - PackageVersion / InstallerUrl 中的版本号
+#   - InstallerSha256：从 Release 的 SHA256SUMS.txt 取对应 .msi 的哈希，大写。
+PackageIdentifier: humbinal.ParqForge
+PackageVersion: 0.1.0
+InstallerType: wix
+Scope: machine
+InstallModes:
+  - interactive
+  - silent
+  - silentWithProgress
+UpgradeBehavior: install
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/humbinal/parqforge/releases/download/v0.1.0/ParqForge-v0.1.0-windows-x86_64.msi
+    InstallerSha256: 0000000000000000000000000000000000000000000000000000000000000000
+ManifestType: installer
+ManifestVersion: 1.6.0

@@ -1,0 +1,47 @@
+[package]
+name = "parqforge-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "GUI previewer for Parquet files (Windows-first, gpui)"
+
+# 可执行文件名 ParqForge（Windows 上产出 ParqForge.exe）。
+[[bin]]
+name = "ParqForge"
+path = "src/main.rs"
+
+[dependencies]
+parqforge-core = { workspace = true }
+anyhow = { workspace = true }
+# 表格列宽按内容自适应时计算显示宽度（CJK 双宽）。
+unicode-width = "0.2"
+# 跨平台配置目录（持久化主题/语言等设置）。
+directories = "6"
+# 多语言：词典 locales/app.yaml 编译期内嵌；locale 全局状态与 gpui-component 内置文案共享。
+rust-i18n = "4"
+# 设置持久化（config.toml）+ 检查更新 API 的 JSON 解析。
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+# 检查更新：阻塞式 HTTPS（自带 rustls，无需系统 CA），在后台线程调用一次性查询。
+ureq = "2"
+
+# GUI 渲染框架：gpui 与 gpui-component 锁定同一 zed rev，两个版本必须成对，
+# 否则依赖图出现两份 gpui 导致类型不兼容。升级时同步更新这两组 rev。
+gpui = { git = "https://github.com/zed-industries/zed", rev = "1d217ee39d381ac101b7cf49d3d22451ac1093fe" }
+gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "1d217ee39d381ac101b7cf49d3d22451ac1093fe", features = ["font-kit", "runtime_shaders"] }
+gpui-component = { git = "https://github.com/longbridge/gpui-component", rev = "7b3b5321f8d25d370f7f23e15c104c4a08431f16" }
+gpui-component-assets = { git = "https://github.com/longbridge/gpui-component", rev = "7b3b5321f8d25d370f7f23e15c104c4a08431f16" }
+
+[build-dependencies]
+# 品牌图标程序化矢量绘制（纯 Rust 抗锯齿光栅；无 C 依赖）。build.rs 经 #[path] 复用 draw.rs。
+tiny-skia = "0.11"
+# 多尺寸 .ico 编码 + 嵌入 exe（资源管理器/任务栏图标）。
+ico = "0.4"
+png = "0.17"
+winresource = "0.1"
+
+[dev-dependencies]
+# 图标预览渲染示例用（examples/render_icon.rs，经 #[path] 复用 draw.rs）。
+png = "0.17"
+tiny-skia = "0.11"

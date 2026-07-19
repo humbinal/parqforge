@@ -1,0 +1,154 @@
+_version: 2
+
+# ── 标题栏 ──
+titlebar.open_file:
+  zh-CN: 打开文件
+  en: Open file
+titlebar.open_dir:
+  zh-CN: 打开目录
+  en: Open folder
+titlebar.show_sidebar:
+  zh-CN: 显示分区栏
+  en: Show partitions
+titlebar.hide_sidebar:
+  zh-CN: 隐藏分区栏
+  en: Hide partitions
+titlebar.settings:
+  zh-CN: 设置
+  en: Settings
+
+# ── 内容 Tab ──
+tab.data:
+  zh-CN: 数据
+  en: Data
+tab.schema:
+  zh-CN: 元信息
+  en: Metadata
+
+# ── 查找 ──
+find.tooltip:
+  zh-CN: 查找（数据）
+  en: Find (data)
+find.placeholder:
+  zh-CN: 查找当前文件…
+  en: Search current file…
+find.prev:
+  zh-CN: 上一个
+  en: Previous
+find.next:
+  zh-CN: 下一个
+  en: Next
+find.close:
+  zh-CN: 关闭查找
+  en: Close find
+find.no_match:
+  zh-CN: 无匹配
+  en: No matches
+
+# ── 单元格详情 ──
+cell.copy:
+  zh-CN: 复制
+  en: Copy
+cell.close:
+  zh-CN: 关闭
+  en: Close
+
+# ── 内容区状态 ──
+content.loading:
+  zh-CN: 加载中…
+  en: Loading…
+content.error_title:
+  zh-CN: 无法打开
+  en: Cannot open
+content.empty:
+  zh-CN: 点击左上「打开文件 / 打开目录」，或将 .parquet 文件 / 分区目录拖入窗口，也可将 .parquet 关联到本程序后双击打开。
+  en: Click "Open file / Open folder" at the top-left, drag a .parquet file / partitioned folder into the window, or double-click a .parquet file associated with ParqForge.
+
+# ── 路径条 ──
+pathbar.no_file:
+  zh-CN: 未打开文件
+  en: No file open
+
+# ── 分区侧栏 ──
+sidebar.files:
+  zh-CN: 文件（%{n}）
+  en: Files (%{n})
+sidebar.expand_all:
+  zh-CN: 全部展开
+  en: Expand all
+sidebar.collapse_all:
+  zh-CN: 全部折叠
+  en: Collapse all
+
+# ── 底部状态栏 ──
+status.rows:
+  zh-CN: "%{n} 行"
+  en: "%{n} rows"
+status.rows_truncated:
+  zh-CN: 前 %{shown} / 共 %{total} 行
+  en: "%{shown} of %{total} rows"
+status.columns:
+  zh-CN: "%{n} 列"
+  en: "%{n} columns"
+status.read_ms:
+  zh-CN: 读取 %{ms} ms
+  en: Loaded in %{ms} ms
+
+# ── 设置 ──
+settings.title:
+  zh-CN: 设置
+  en: Settings
+settings.section.general:
+  zh-CN: 通用
+  en: General
+settings.section.about:
+  zh-CN: 关于
+  en: About
+settings.appearance:
+  zh-CN: 外观
+  en: Appearance
+settings.theme:
+  zh-CN: 主题
+  en: Theme
+settings.language:
+  zh-CN: 语言
+  en: Language
+theme.system:
+  zh-CN: 跟随系统
+  en: System
+theme.light:
+  zh-CN: 浅色
+  en: Light
+theme.dark:
+  zh-CN: 深色
+  en: Dark
+about.version:
+  zh-CN: 版本
+  en: Version
+about.repo:
+  zh-CN: 项目主页
+  en: Repository
+about.update.check:
+  zh-CN: 检查更新
+  en: Check for updates
+about.update.checking:
+  zh-CN: 检查中…
+  en: Checking…
+about.update.uptodate:
+  zh-CN: 已是最新版本
+  en: You're on the latest version
+about.update.available:
+  zh-CN: 发现新版本
+  en: "New version available:"
+about.update.goto:
+  zh-CN: 前往下载
+  en: Download
+about.update.failed:
+  zh-CN: 检查失败，请用下方下载页手动查看
+  en: Check failed — use the download page below
+about.update.offline_hint:
+  zh-CN: 无法联网？
+  en: Can't connect?
+about.update.releases:
+  zh-CN: 打开下载页
+  en: Open download page

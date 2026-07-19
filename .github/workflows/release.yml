@@ -1,0 +1,136 @@
+name: release
+
+# 统一 Release：一个 tag（vX.Y.Z）触发，CLI 三平台 + GUI(Windows) 全部汇总到同一 Release。
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  # ---------- CLI：Linux / macOS 裸二进制（Windows CLI 改由便携 bundle 承载）----------
+  cli:
+    name: cli-${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest,  target: x86_64-unknown-linux-gnu,  platform: linux,   arch: x86_64 }
+          - { os: ubuntu-latest,  target: aarch64-unknown-linux-gnu, platform: linux,   arch: aarch64 }
+          - { os: macos-latest,   target: x86_64-apple-darwin,       platform: macos,   arch: x86_64 }
+          - { os: macos-latest,   target: aarch64-apple-darwin,      platform: macos,   arch: aarch64 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Install cross linker (aarch64 linux)
+        if: matrix.target == 'aarch64-unknown-linux-gnu'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-aarch64-linux-gnu
+          echo "CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc" >> "$GITHUB_ENV"
+      - name: Build CLI
+        run: cargo build --release -p parqforge-cli --target ${{ matrix.target }}
+      - name: Package
+        shell: bash
+        run: |
+          NAME="parqforge-cli-${{ github.ref_name }}-${{ matrix.platform }}-${{ matrix.arch }}"
+          # -C 进入 release 目录，仅打包 pqx 本身（不带路径层级）。
+          tar -C "target/${{ matrix.target }}/release" -czf "$NAME.tar.gz" pqx
+          echo "ASSET=$NAME.tar.gz" >> "$GITHUB_ENV"
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ env.ASSET }}
+
+  # ---------- GUI：Windows（MSI 安装器 + 便携 zip）----------
+  gui:
+    name: gui-windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      # GUI + CLI 都构建到 target/release：MSI 会同时打包 ParqForge.exe 与 pqx.exe。
+      - name: Build GUI + CLI
+        run: cargo build --release -p parqforge-desktop -p parqforge-cli
+      # 便携（绿色）bundle：GUI + CLI 一体，目录布局与 MSI 安装后一致
+      #   ParqForge.exe
+      #   bin/pqx.exe
+      # 先 stage 到干净目录再打包，避免把 target/release 层级也压进 zip。
+      - name: Package portable bundle
+        shell: bash
+        run: |
+          NAME="ParqForge-${{ github.ref_name }}-windows-x86_64.zip"
+          rm -rf stage && mkdir -p stage/bin
+          cp target/release/ParqForge.exe stage/
+          cp target/release/pqx.exe stage/bin/
+          (cd stage && 7z a "../$NAME" ParqForge.exe bin)
+          echo "ZIP_ASSET=$NAME" >> "$GITHUB_ENV"
+      # MSI 安装器：cargo-wix 读取 crates/parqforge-desktop/wix/main.wxs。
+      # 依赖 windows runner 预装的 WiX Toolset v3（candle/light）。
+      - name: Install cargo-wix
+        run: cargo install cargo-wix --version 0.3.9 --locked
+      - name: Build MSI
+        shell: bash
+        run: |
+          NAME="ParqForge-${{ github.ref_name }}-windows-x86_64.msi"
+          cargo wix -p parqforge-desktop --no-build --nocapture --output "$NAME"
+          echo "MSI_ASSET=$NAME" >> "$GITHUB_ENV"
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            ${{ env.ZIP_ASSET }}
+            ${{ env.MSI_ASSET }}
+
+  # ---------- 校验和：所有产物就绪后汇总 SHA256SUMS ----------
+  checksums:
+    name: checksums
+    needs: [cli, gui]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir dist
+          gh release download "${{ github.ref_name }}" \
+            --repo "${{ github.repository }}" --dir dist
+      - name: Generate SHA256SUMS.txt
+        run: |
+          cd dist
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/SHA256SUMS.txt
+
+  # ---------- winget：MSI 上架后自动向 microsoft/winget-pkgs 提交清单 PR ----------
+  # 前提：
+  #   1) 该包的首个版本需先手工提一次 PR（用 packaging/winget/ 的清单）；此后本 job 自动接管。
+  #   2) 需要一个对你 fork 的 winget-pkgs 有 public_repo 权限的 PAT，存为仓库 secret WINGET_TOKEN。
+  # 行为：从本次 Release 抓 .msi、自动算 SHA256、生成新版本清单并提 PR。仅需发 Release。
+  winget:
+    name: winget-submit
+    needs: [gui]
+    runs-on: ubuntu-latest
+    # 默认关闭：仅当仓库变量 ENABLE_WINGET=true 时运行。
+    # 启用前提：包首个版本已手工上架 winget-pkgs，且已配置 secret WINGET_TOKEN。
+    if: ${{ vars.ENABLE_WINGET == 'true' }}
+    steps:
+      # winget 包版本用去掉前导 v 的 tag（与 packaging/winget 清单的 0.1.0 命名一致）。
+      - name: Resolve version
+        id: ver
+        run: echo "value=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+      - name: Submit to winget-pkgs
+        uses: vedantmgoyal9/winget-releaser@v2
+        with:
+          identifier: humbinal.ParqForge
+          version: ${{ steps.ver.outputs.value }}
+          installers-regex: '\.msi$'
+          release-tag: ${{ github.ref_name }}
+          token: ${{ secrets.WINGET_TOKEN }}

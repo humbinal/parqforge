@@ -1,0 +1,50 @@
+[package]
+name = "parqforge-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "ParqForge command-line toolkit for Parquet files and datasets"
+
+[[bin]]
+name = "pqx"
+path = "src/main.rs"
+
+[dependencies]
+parqforge-core = { workspace = true }
+clap = { version = "4", features = ["derive"] }
+clap_complete = "4"
+comfy-table = "7"
+anyhow = { workspace = true }
+chrono = "0.4"
+# 终端宽度探测 + 显示宽度计算（CJK 双宽），用于 pandas 风格列折行与单元格省略。
+terminal_size = "0.4"
+unicode-width = "0.2"
+
+# cargo-binstall：让 `cargo binstall parqforge-cli` 直接拉 Release 二进制而非源码编译。
+# 资产命名（release.yml）为 parqforge-cli-v<ver>-<platform>-<arch>.<ext>，与 binstall 默认
+# 的 target-triple 命名不同，故对 5 个 target 逐一 override URL/格式；归档内仅一个 pqx 可执行文件。
+[package.metadata.binstall]
+bin-dir = "pqx{ binary-ext }"
+
+# Windows 不单发 CLI zip：pqx 随 GUI 便携 bundle（ParqForge-*.zip 的 bin/ 下）分发，
+# binstall 从该 bundle 抽取 bin/pqx.exe。
+[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
+pkg-url = "{ repo }/releases/download/v{ version }/ParqForge-v{ version }-windows-x86_64.zip"
+pkg-fmt = "zip"
+bin-dir = "bin/pqx{ binary-ext }"
+
+[package.metadata.binstall.overrides.x86_64-unknown-linux-gnu]
+pkg-url = "{ repo }/releases/download/v{ version }/parqforge-cli-v{ version }-linux-x86_64.tar.gz"
+pkg-fmt = "tgz"
+
+[package.metadata.binstall.overrides.aarch64-unknown-linux-gnu]
+pkg-url = "{ repo }/releases/download/v{ version }/parqforge-cli-v{ version }-linux-aarch64.tar.gz"
+pkg-fmt = "tgz"
+
+[package.metadata.binstall.overrides.x86_64-apple-darwin]
+pkg-url = "{ repo }/releases/download/v{ version }/parqforge-cli-v{ version }-macos-x86_64.tar.gz"
+pkg-fmt = "tgz"
+
+[package.metadata.binstall.overrides.aarch64-apple-darwin]
+pkg-url = "{ repo }/releases/download/v{ version }/parqforge-cli-v{ version }-macos-aarch64.tar.gz"
+pkg-fmt = "tgz"

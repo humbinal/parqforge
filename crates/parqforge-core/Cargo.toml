@@ -1,0 +1,11 @@
+[package]
+name = "parqforge-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Core library for reading and previewing Parquet files and Hive-partitioned datasets"
+
+[dependencies]
+arrow = { workspace = true }
+parquet = { workspace = true }
+thiserror = { workspace = true }

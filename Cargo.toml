@@ -1,0 +1,34 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/parqforge-core",
+    "crates/parqforge-cli",
+    "crates/parqforge-desktop",
+]
+# GUI 依赖 gpui（依赖图庞大、Windows 优先），故不纳入默认构建集：
+# `cargo build` 仅构建 core + CLI，保证跨平台轻量可跑；
+# GUI 用 `cargo build -p parqforge-desktop` 显式构建。
+default-members = [
+    "crates/parqforge-core",
+    "crates/parqforge-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+authors = ["humbinal@126.com"]
+repository = "https://github.com/humbinal/parqforge"
+
+[workspace.dependencies]
+parqforge-core = { path = "crates/parqforge-core" }
+arrow = "59"
+parquet = "59"
+thiserror = "2"
+anyhow = "1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
