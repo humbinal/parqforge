@@ -1,0 +1,7 @@
+# GNU 版必须在 glibc 2.17 sysroot 中链接，不能继承 GitHub runner 的 glibc 版本。
+# cross 的 CentOS 7 镜像为 x86_64 和 aarch64 都提供该 ABI 基线。
+[target.x86_64-unknown-linux-gnu]
+image = "ghcr.io/cross-rs/x86_64-unknown-linux-gnu:main-centos"
+
+[target.aarch64-unknown-linux-gnu]
+image = "ghcr.io/cross-rs/aarch64-unknown-linux-gnu:main-centos"

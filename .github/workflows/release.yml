@@ -11,6 +11,9 @@ permissions:
 
 jobs:
   # ---------- CLI：Linux / macOS 裸二进制（Windows CLI 改由便携 bundle 承载）----------
+  # Linux 同时发布：
+  # - musl：静态链接，不要求目标机安装特定版本的 glibc；
+  # - gnu：通过 CentOS 7 构建镜像固定为 glibc 2.17 基线，兼容 RHEL/CentOS 7 及更新系统。
   cli:
     name: cli-${{ matrix.target }}
     runs-on: ${{ matrix.os }}
@@ -18,29 +21,48 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest,  target: x86_64-unknown-linux-gnu,  platform: linux,   arch: x86_64 }
-          - { os: ubuntu-latest,  target: aarch64-unknown-linux-gnu, platform: linux,   arch: aarch64 }
+          - { os: ubuntu-24.04, target: x86_64-unknown-linux-musl,  rust_target: x86_64-unknown-linux-musl,  platform: linux, arch: x86_64, libc: musl, builder: cross }
+          - { os: ubuntu-24.04, target: aarch64-unknown-linux-musl, rust_target: aarch64-unknown-linux-musl, platform: linux, arch: aarch64, libc: musl, builder: cross }
+          - { os: ubuntu-24.04, target: x86_64-unknown-linux-gnu,  rust_target: x86_64-unknown-linux-gnu,  platform: linux, arch: x86_64, libc: gnu, builder: cross }
+          - { os: ubuntu-24.04, target: aarch64-unknown-linux-gnu, rust_target: aarch64-unknown-linux-gnu, platform: linux, arch: aarch64, libc: gnu, builder: cross }
           - { os: macos-latest,   target: x86_64-apple-darwin,       platform: macos,   arch: x86_64 }
           - { os: macos-latest,   target: aarch64-apple-darwin,      platform: macos,   arch: aarch64 }
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
-      - name: Install cross linker (aarch64 linux)
-        if: matrix.target == 'aarch64-unknown-linux-gnu'
+          targets: ${{ matrix.rust_target || matrix.target }}
+      - name: Install cross (Linux)
+        if: matrix.builder == 'cross'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y gcc-aarch64-linux-gnu
-          echo "CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc" >> "$GITHUB_ENV"
+          cargo install cross --git https://github.com/cross-rs/cross
       - name: Build CLI
-        run: cargo build --release -p parqforge-cli --target ${{ matrix.target }}
+        shell: bash
+        run: |
+          if [[ "${{ matrix.builder }}" == "cross" ]]; then
+            cross build --release -p parqforge-cli --target "${{ matrix.target }}"
+          else
+            cargo build --release -p parqforge-cli --target "${{ matrix.target }}"
+          fi
+      - name: Verify Linux ABI baseline
+        if: matrix.platform == 'linux'
+        shell: bash
+        run: |
+          BIN="target/${{ matrix.rust_target }}/release/pqx"
+          if [[ "${{ matrix.libc }}" == "musl" ]]; then
+            ! readelf -d "$BIN" | grep -q '(NEEDED)'
+          else
+            required_glibc="$(readelf --version-info "$BIN" | grep -o 'GLIBC_[0-9.]*' | sort -V | tail -n 1)"
+            echo "Highest required glibc symbol: $required_glibc"
+            test -n "$required_glibc"
+            test "$(printf '%s\n%s\n' 'GLIBC_2.17' "$required_glibc" | sort -V | tail -n 1)" = 'GLIBC_2.17'
+          fi
       - name: Package
         shell: bash
         run: |
-          NAME="parqforge-cli-${{ github.ref_name }}-${{ matrix.platform }}-${{ matrix.arch }}"
+          NAME="parqforge-cli-${{ github.ref_name }}-${{ matrix.platform }}-${{ matrix.arch }}${{ matrix.libc && format('-{0}', matrix.libc) || '' }}"
           # -C 进入 release 目录，仅打包 pqx 本身（不带路径层级）。
-          tar -C "target/${{ matrix.target }}/release" -czf "$NAME.tar.gz" pqx
+          tar -C "target/${{ matrix.rust_target || matrix.target }}/release" -czf "$NAME.tar.gz" pqx
           echo "ASSET=$NAME.tar.gz" >> "$GITHUB_ENV"
       - uses: softprops/action-gh-release@v2
         with:

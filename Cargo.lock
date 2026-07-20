@@ -5014,7 +5014,7 @@ dependencies = [
 
 [[package]]
 name = "parqforge-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "chrono",
@@ -5028,7 +5028,7 @@ dependencies = [
 
 [[package]]
 name = "parqforge-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "arrow",
  "parquet",
@@ -5037,7 +5037,7 @@ dependencies = [
 
 [[package]]
 name = "parqforge-desktop"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "directories",

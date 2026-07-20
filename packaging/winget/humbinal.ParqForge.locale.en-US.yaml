@@ -1,4 +1,3 @@
-# winget 默认语言清单（defaultLocale manifest）。
 PackageIdentifier: humbinal.ParqForge
 PackageVersion: 0.1.0
 PackageLocale: en-US

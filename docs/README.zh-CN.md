@@ -39,7 +39,10 @@ ParqForge 是一个本地运行的 Parquet 工具集，用于查看单个 Parque
 cargo binstall parqforge-cli
 ```
 
-也可以从 [Releases](https://github.com/humbinal/parqforge/releases) 下载对应平台压缩包，并将 `pqx` 加入 `PATH`。
+也可以从 [Releases](https://github.com/humbinal/parqforge/releases) 下载对应平台压缩包，并将 `pqx` 加入 `PATH`。Linux 同时提供两类包：
+
+- `*-linux-*-musl.tar.gz`（推荐）：静态链接，不要求服务器安装特定版本的 glibc。
+- `*-linux-*-gnu.tar.gz`：动态链接 GNU 版，要求 glibc 2.17 或更高版本。
 
 ### Windows 桌面版
 

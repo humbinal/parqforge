@@ -17,7 +17,7 @@ cargo build --release -p parqforge-desktop  # GUI（显式，拉取 gpui，Windo
 
 推送一个 `vX.Y.Z` Git tag 会触发 CI，并将以下产物汇总到同一个 GitHub Release：
 
-- CLI 裸二进制：Linux/macOS × x86_64/aarch64（`parqforge-cli-*.tar.gz`）
+- CLI 裸二进制：macOS × x86_64/aarch64，以及 Linux × x86_64/aarch64 的 musl/GNU 双版本（`parqforge-cli-*.tar.gz`）。Linux 产物均由 `cross` 构建：musl 版静态链接；GNU 版通过 `Cross.toml` 的 CentOS 7 镜像固定为 glibc 2.17 基线。
 - Windows GUI：MSI 安装器和便携 bundle zip（均含 GUI 与 `pqx`）
 - `SHA256SUMS.txt` 校验清单
 

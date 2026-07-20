@@ -1,6 +1,3 @@
-# winget 版本清单（version manifest）。
-# 提交到 microsoft/winget-pkgs 时，与同目录的 installer / locale 清单成套提交。
-# 每次发布：更新 PackageVersion，并同步 installer 清单里的 URL 与 SHA256。
 PackageIdentifier: humbinal.ParqForge
 PackageVersion: 0.1.0
 DefaultLocale: en-US

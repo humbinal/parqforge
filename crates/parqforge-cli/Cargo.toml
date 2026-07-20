@@ -3,6 +3,7 @@ name = "parqforge-cli"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 description = "ParqForge command-line toolkit for Parquet files and datasets"
 
 [[bin]]
@@ -21,8 +22,8 @@ terminal_size = "0.4"
 unicode-width = "0.2"
 
 # cargo-binstall：让 `cargo binstall parqforge-cli` 直接拉 Release 二进制而非源码编译。
-# 资产命名（release.yml）为 parqforge-cli-v<ver>-<platform>-<arch>.<ext>，与 binstall 默认
-# 的 target-triple 命名不同，故对 5 个 target 逐一 override URL/格式；归档内仅一个 pqx 可执行文件。
+# Linux 同时发布 musl（静态、无 glibc 要求）和 GNU（glibc >= 2.17）版本。binstall 会按
+# 当前 target 自动选择；归档内仅一个 pqx 可执行文件。
 [package.metadata.binstall]
 bin-dir = "pqx{ binary-ext }"
 
@@ -34,11 +35,19 @@ pkg-fmt = "zip"
 bin-dir = "bin/pqx{ binary-ext }"
 
 [package.metadata.binstall.overrides.x86_64-unknown-linux-gnu]
-pkg-url = "{ repo }/releases/download/v{ version }/parqforge-cli-v{ version }-linux-x86_64.tar.gz"
+pkg-url = "{ repo }/releases/download/v{ version }/parqforge-cli-v{ version }-linux-x86_64-gnu.tar.gz"
 pkg-fmt = "tgz"
 
 [package.metadata.binstall.overrides.aarch64-unknown-linux-gnu]
-pkg-url = "{ repo }/releases/download/v{ version }/parqforge-cli-v{ version }-linux-aarch64.tar.gz"
+pkg-url = "{ repo }/releases/download/v{ version }/parqforge-cli-v{ version }-linux-aarch64-gnu.tar.gz"
+pkg-fmt = "tgz"
+
+[package.metadata.binstall.overrides.x86_64-unknown-linux-musl]
+pkg-url = "{ repo }/releases/download/v{ version }/parqforge-cli-v{ version }-linux-x86_64-musl.tar.gz"
+pkg-fmt = "tgz"
+
+[package.metadata.binstall.overrides.aarch64-unknown-linux-musl]
+pkg-url = "{ repo }/releases/download/v{ version }/parqforge-cli-v{ version }-linux-aarch64-musl.tar.gz"
 pkg-fmt = "tgz"
 
 [package.metadata.binstall.overrides.x86_64-apple-darwin]

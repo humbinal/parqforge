@@ -39,7 +39,10 @@ Install the prebuilt CLI with [`cargo-binstall`](https://github.com/cargo-bins/c
 cargo binstall parqforge-cli
 ```
 
-Alternatively, download a platform archive from the [Releases](https://github.com/humbinal/parqforge/releases) page and add `pqx` to your `PATH`.
+Alternatively, download a platform archive from the [Releases](https://github.com/humbinal/parqforge/releases) page and add `pqx` to your `PATH`. Linux releases provide both variants:
+
+- `*-linux-*-musl.tar.gz` (recommended): statically linked and does not require a particular glibc version.
+- `*-linux-*-gnu.tar.gz`: dynamically linked GNU build; requires glibc 2.17 or newer.
 
 ### Desktop viewer for Windows
 
