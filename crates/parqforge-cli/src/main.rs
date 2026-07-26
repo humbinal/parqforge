@@ -13,9 +13,13 @@ use std::{
 
 use anyhow::{Context, Result};
 use chrono::{DateTime, Local};
-use clap::{CommandFactory, Parser, Subcommand, ValueHint};
+use clap::{CommandFactory, Parser, Subcommand, ValueEnum, ValueHint};
 use clap_complete::{generate, shells::Shell};
-use comfy_table::{Cell, ContentArrangement, Table, presets::UTF8_FULL};
+use comfy_table::{
+    Cell, ContentArrangement, Table,
+    TableComponent::{HeaderLines, MiddleHeaderIntersections},
+    presets::ASCII_FULL_CONDENSED,
+};
 use parqforge_core as core;
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
@@ -30,12 +34,26 @@ struct Cli {
     command: Command,
 }
 
+#[derive(Clone, Copy, Default, ValueEnum)]
+enum InspectFormat {
+    #[default]
+    Text,
+    Json,
+}
+
 #[derive(Subcommand)]
 enum Command {
     /// Inspect schema and dataset metadata
     Inspect {
         #[arg(value_name = "PATH", value_hint = ValueHint::AnyPath, help = "Parquet file or dataset")]
         path: PathBuf,
+        #[arg(
+            long,
+            value_enum,
+            default_value_t = InspectFormat::Text,
+            help = "Output format"
+        )]
+        format: InspectFormat,
     },
     /// Show Parquet files as a directory tree
     Tree {
@@ -115,7 +133,7 @@ fn main() -> Result<()> {
             generate(shell, &mut command, "pqx", &mut std::io::stdout());
             Ok(())
         }
-        Command::Inspect { path } => cmd_inspect(&path),
+        Command::Inspect { path, format } => cmd_inspect(&path, format),
         Command::Tree { path } => cmd_tree(&path),
         Command::Head {
             path,
@@ -169,7 +187,18 @@ fn term_width() -> usize {
         .unwrap_or(120)
 }
 
-/// pandas 风格输出：单元格省略 + 列超宽时折成多块，每块带行号列。
+/// 统一的 ASCII 表格样式：表头独立分隔，数据区无横线。
+fn styled_table(arrangement: ContentArrangement) -> Table {
+    let mut table = Table::new();
+    table
+        .load_preset(ASCII_FULL_CONDENSED)
+        .set_style(HeaderLines, '-')
+        .set_style(MiddleHeaderIntersections, '+')
+        .set_content_arrangement(arrangement);
+    table
+}
+
+/// 表格输出：单元格省略；列超宽时折成多块，每块带行号列。
 ///
 /// `index_labels[i]` 与 `rows[i]` 一一对应（行号 / `…`）。
 fn print_wrapped(
@@ -217,7 +246,7 @@ fn print_wrapped(
         .max()
         .unwrap_or(1);
 
-    // comfy-table 每列边框+内边距约 3 字符；左边框再加 1。
+    // 每列的边框与内边距约占 3 个字符，左侧边框另占 1 个字符。
     const OVER: usize = 3;
     let tw = term_width();
     let idx_cost = idxw + OVER;
@@ -237,18 +266,19 @@ fn print_wrapped(
             j += 1;
         }
 
-        let mut t = Table::new();
-        t.load_preset(UTF8_FULL)
-            .set_content_arrangement(ContentArrangement::Disabled);
+        let mut table = styled_table(ContentArrangement::Disabled);
         let mut header_cells = vec![Cell::new(&idx_header)];
         header_cells.extend(block.iter().map(|&c| Cell::new(&htr[c])));
-        t.set_header(header_cells);
+        table.set_header(header_cells);
         for (i, r) in rtr.iter().enumerate() {
             let mut row = vec![index_labels[i].clone()];
             row.extend(block.iter().map(|&c| r.get(c).cloned().unwrap_or_default()));
-            t.add_row(row);
+            table.add_row(row);
         }
-        println!("{t}");
+        println!("{table}");
+        if j < ncol {
+            println!();
+        }
     }
 }
 
@@ -313,13 +343,41 @@ fn cmd_cat(path: &PathBuf, n: usize, all: bool, max_colwidth: usize) -> Result<(
     Ok(())
 }
 
-fn cmd_inspect(path: &PathBuf) -> Result<()> {
+fn inspect_json(info: &core::SchemaInfo) -> serde_json::Value {
+    let columns: Vec<_> = info
+        .columns
+        .iter()
+        .map(|column| {
+            serde_json::json!({
+                "name": column.name,
+                "type": column.arrow_type,
+                "nullable": column.nullable,
+                "kind": if column.is_partition { "partition" } else { "data" },
+                "compression": column.compression,
+                "encodings": column.encodings,
+            })
+        })
+        .collect();
+
+    serde_json::json!({
+        "columns": columns,
+        "rows": info.num_rows,
+        "row_groups": info.num_row_groups,
+        "files": info.num_files,
+        "partition_columns": info.partition_cols,
+    })
+}
+
+fn cmd_inspect(path: &PathBuf, format: InspectFormat) -> Result<()> {
     let src = core::open(path)?;
     let info = core::schema_info(&src)?;
 
-    let mut t = Table::new();
-    t.load_preset(UTF8_FULL)
-        .set_content_arrangement(ContentArrangement::Dynamic);
+    if matches!(format, InspectFormat::Json) {
+        println!("{}", serde_json::to_string_pretty(&inspect_json(&info))?);
+        return Ok(());
+    }
+
+    let mut t = styled_table(ContentArrangement::Dynamic);
     t.set_header(
         [
             "column",
@@ -475,5 +533,66 @@ fn format_bytes(size: u64) -> String {
         format!("{} {}", size, UNITS[unit])
     } else {
         format!("{value:.1} {}", UNITS[unit])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn inspect_json_maps_schema_metadata() {
+        let info = core::SchemaInfo {
+            columns: vec![
+                core::ColumnInfo {
+                    name: "id".to_string(),
+                    arrow_type: "Int64".to_string(),
+                    nullable: false,
+                    is_partition: false,
+                    compression: Some("ZSTD".to_string()),
+                    encodings: Some("PLAIN".to_string()),
+                },
+                core::ColumnInfo {
+                    name: "region".to_string(),
+                    arrow_type: "Utf8".to_string(),
+                    nullable: true,
+                    is_partition: true,
+                    compression: None,
+                    encodings: None,
+                },
+            ],
+            num_rows: 42,
+            num_row_groups: 2,
+            num_files: 3,
+            partition_cols: vec!["region".to_string()],
+        };
+
+        assert_eq!(
+            inspect_json(&info),
+            serde_json::json!({
+                "columns": [
+                    {
+                        "name": "id",
+                        "type": "Int64",
+                        "nullable": false,
+                        "kind": "data",
+                        "compression": "ZSTD",
+                        "encodings": "PLAIN",
+                    },
+                    {
+                        "name": "region",
+                        "type": "Utf8",
+                        "nullable": true,
+                        "kind": "partition",
+                        "compression": null,
+                        "encodings": null,
+                    },
+                ],
+                "rows": 42,
+                "row_groups": 2,
+                "files": 3,
+                "partition_columns": ["region"],
+            })
+        );
     }
 }

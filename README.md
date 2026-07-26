@@ -17,11 +17,13 @@
 
 [中文文档](docs/README.zh-CN.md)
 
-ParqForge is a local-first toolkit for exploring individual Parquet files and Hive-partitioned datasets. It includes a script-friendly CLI and a Windows-first desktop viewer.
+ParqForge is a local-first toolkit for exploring individual Parquet files and Hive-partitioned datasets. It includes a
+script-friendly CLI and a Windows-first desktop viewer.
 
 ## Highlights
 
-- Inspect schema and file metadata: columns, types, nullability, compression, encodings, row groups, rows, and partitions.
+- Inspect schema and file metadata: columns, types, nullability, compression, encodings, row groups, rows, and
+  partitions.
 - Browse a dataset as a tree with Parquet file names, sizes, and creation times.
 - Preview data with `head`, `tail`, and `cat`, with 1-based row numbers.
 - Work with a single `.parquet` file or a `key=value/` partitioned directory.
@@ -39,7 +41,8 @@ Install the prebuilt CLI with [`cargo-binstall`](https://github.com/cargo-bins/c
 cargo binstall parqforge-cli
 ```
 
-Alternatively, download a platform archive from the [Releases](https://github.com/humbinal/parqforge/releases) page and add `pqx` to your `PATH`. Linux releases provide both variants:
+Alternatively, download a platform archive from the [Releases](https://github.com/humbinal/parqforge/releases) page and
+add `pqx` to your `PATH`. Linux releases provide both variants:
 
 - `*-linux-*-musl.tar.gz` (recommended): statically linked and does not require a particular glibc version.
 - `*-linux-*-gnu.tar.gz`: dynamically linked GNU build; requires glibc 2.17 or newer.
@@ -52,7 +55,9 @@ Install with WinGet:
 winget install humbinal.ParqForge
 ```
 
-You can also download the MSI installer or the portable Windows bundle from the [Releases](https://github.com/humbinal/parqforge/releases) page. The MSI installs both `ParqForge.exe` and `pqx.exe`, adds `pqx` to the machine `PATH`, registers `.parquet` file associations, and creates a Start Menu shortcut.
+You can also download the MSI installer or the portable Windows bundle from
+the [Releases](https://github.com/humbinal/parqforge/releases) page. The MSI installs both `ParqForge.exe` and
+`pqx.exe`, adds `pqx` to the machine `PATH`, registers `.parquet` file associations, and creates a Start Menu shortcut.
 
 ## Quick start
 
@@ -79,14 +84,14 @@ pqx tree --help
 
 ## CLI reference
 
-| Command | Purpose |
-| --- | --- |
-| `pqx inspect <path>` | Show schema and dataset metadata |
-| `pqx tree <path>` | Show Parquet files as a directory tree |
-| `pqx head <path>` | Preview the first rows |
-| `pqx tail <path>` | Preview the last rows |
-| `pqx cat <path>` | Preview the first and last rows |
-| `pqx completions <shell>` | Generate a shell completion script |
+| Command                   | Purpose                                |
+|---------------------------|----------------------------------------|
+| `pqx inspect <path>`      | Show schema and dataset metadata       |
+| `pqx tree <path>`         | Show Parquet files as a directory tree |
+| `pqx head <path>`         | Preview the first rows                 |
+| `pqx tail <path>`         | Preview the last rows                  |
+| `pqx cat <path>`          | Preview the first and last rows        |
+| `pqx completions <shell>` | Generate a shell completion script     |
 
 The `<path>` argument can be a single Parquet file or a Hive-partitioned directory such as `date=2026-07-19/region=us/`.
 
@@ -124,15 +129,22 @@ pqx completions powershell | Out-String | Invoke-Expression
 
 ## Support ParqForge
 
-If ParqForge is useful to you, you can support its continued development. Donations are optional and help with maintenance, documentation, testing, and future improvements.
+If ParqForge is useful to you, you can support its continued development. Donations are optional and help with
+maintenance, documentation, testing, and future improvements.
 
 <a href="https://ko-fi.com/humbinal"><img src="docs/assets/ko-fi-logo.png" alt="Support ParqForge on Ko-fi" width="240"></a>
 
 For payments in China, scan the corresponding QR code:
 
-| Alipay | WeChat Pay |
-| --- | --- |
-| <img src="docs/assets/alipay-qr.png" alt="Alipay QR code" width="280"> | <img src="docs/assets/wechat-pay-qr.png" alt="WeChat Pay QR code" width="280"> |
+| WeChat Pay                                                                     |
+|--------------------------------------------------------------------------------|
+| Scan with WeChat to buy the author a coffee. ☕                                |
+| <img src="docs/assets/wechat-pay-qr.png" alt="WeChat Pay QR code" width="280"> |
+
+| Alipay                                                                 |
+|------------------------------------------------------------------------|
+| Scan with Alipay to buy the author a coffee. ☕                        |
+| <img src="docs/assets/alipay-qr.png" alt="Alipay QR code" width="280"> |
 
 ## License
 

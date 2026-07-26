@@ -5014,7 +5014,7 @@ dependencies = [
 
 [[package]]
 name = "parqforge-cli"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "chrono",
@@ -5022,13 +5022,14 @@ dependencies = [
  "clap_complete",
  "comfy-table",
  "parqforge-core",
+ "serde_json",
  "terminal_size",
  "unicode-width",
 ]
 
 [[package]]
 name = "parqforge-core"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "arrow",
  "parquet",
@@ -5037,7 +5038,7 @@ dependencies = [
 
 [[package]]
 name = "parqforge-desktop"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "directories",

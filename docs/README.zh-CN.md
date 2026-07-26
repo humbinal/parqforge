@@ -17,7 +17,8 @@
 
 [English README](../README.md)
 
-ParqForge 是一个本地运行的 Parquet 工具集，用于查看单个 Parquet 文件和 Hive 分区数据集。项目提供适合脚本和管道使用的 CLI，以及 Windows 优先的桌面查看器。
+ParqForge 是一个本地运行的 Parquet 工具集，用于查看单个 Parquet 文件和 Hive 分区数据集。项目提供适合脚本和管道使用的
+CLI，以及 Windows 优先的桌面查看器。
 
 ## 特性
 
@@ -39,7 +40,8 @@ ParqForge 是一个本地运行的 Parquet 工具集，用于查看单个 Parque
 cargo binstall parqforge-cli
 ```
 
-也可以从 [Releases](https://github.com/humbinal/parqforge/releases) 下载对应平台压缩包，并将 `pqx` 加入 `PATH`。Linux 同时提供两类包：
+也可以从 [Releases](https://github.com/humbinal/parqforge/releases) 下载对应平台压缩包，并将 `pqx` 加入 `PATH`。Linux
+同时提供两类包：
 
 - `*-linux-*-musl.tar.gz`（推荐）：静态链接，不要求服务器安装特定版本的 glibc。
 - `*-linux-*-gnu.tar.gz`：动态链接 GNU 版，要求 glibc 2.17 或更高版本。
@@ -52,7 +54,8 @@ cargo binstall parqforge-cli
 winget install humbinal.ParqForge
 ```
 
-也可以从 [Releases](https://github.com/humbinal/parqforge/releases) 下载 MSI 安装包或便携版 bundle。MSI 会安装 `ParqForge.exe` 和 `pqx.exe`，将 `pqx` 加入系统 `PATH`，注册 `.parquet` 文件关联，并创建开始菜单快捷方式。
+也可以从 [Releases](https://github.com/humbinal/parqforge/releases) 下载 MSI 安装包或便携版 bundle。MSI 会安装
+`ParqForge.exe` 和 `pqx.exe`，将 `pqx` 加入系统 `PATH`，注册 `.parquet` 文件关联，并创建开始菜单快捷方式。
 
 ## 快速开始
 
@@ -79,14 +82,14 @@ pqx tree --help
 
 ## CLI 命令
 
-| 命令 | 用途 |
-| --- | --- |
-| `pqx inspect <path>` | 查看 schema 和数据集元信息 |
-| `pqx tree <path>` | 以树形结构查看 Parquet 文件 |
-| `pqx head <path>` | 查看前若干行 |
-| `pqx tail <path>` | 查看后若干行 |
-| `pqx cat <path>` | 查看前后数据 |
-| `pqx completions <shell>` | 生成 Shell 补全脚本 |
+| 命令                      | 用途                        |
+|---------------------------|-----------------------------|
+| `pqx inspect <path>`      | 查看 schema 和数据集元信息  |
+| `pqx tree <path>`         | 以树形结构查看 Parquet 文件 |
+| `pqx head <path>`         | 查看前若干行                |
+| `pqx tail <path>`         | 查看后若干行                |
+| `pqx cat <path>`          | 查看前后数据                |
+| `pqx completions <shell>` | 生成 Shell 补全脚本         |
 
 `<path>` 可以是单个 Parquet 文件，也可以是类似 `date=2026-07-19/region=us/` 的 Hive 分区目录。
 
@@ -122,9 +125,15 @@ pqx completions powershell | Out-String | Invoke-Expression
 
 中国用户可以扫描对应的二维码进行支持：
 
-| 支付宝 | 微信支付 |
-| --- | --- |
-| <img src="assets/alipay-qr.png" alt="支付宝二维码" width="280"> | <img src="assets/wechat-pay-qr.png" alt="微信支付二维码" width="280"> |
+| 微信支付                                                              |
+|-----------------------------------------------------------------------|
+| 微信扫一扫，请作者喝杯咖啡 ☕                                         |
+| <img src="assets/wechat-pay-qr.png" alt="微信支付二维码" width="280"> |
+
+| 支付宝                                                          |
+|-----------------------------------------------------------------|
+| 支付宝扫一扫，请作者喝杯咖啡 ☕                                 |
+| <img src="assets/alipay-qr.png" alt="支付宝二维码" width="280"> |
 
 ## 许可证
 

@@ -14,14 +14,14 @@ default-members = [
 ]
 
 [workspace.package]
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 license = "Apache-2.0"
 authors = ["humbinal@126.com"]
 repository = "https://github.com/humbinal/parqforge"
 
 [workspace.dependencies]
-parqforge-core = { path = "crates/parqforge-core", version = "0.1.1" }
+parqforge-core = { path = "crates/parqforge-core", version = "0.1.2" }
 arrow = "59"
 parquet = "59"
 thiserror = "2"
