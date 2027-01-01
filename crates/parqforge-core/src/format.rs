@@ -23,3 +23,53 @@ pub fn batches_to_rows(batches: &[RecordBatch]) -> Result<Vec<Vec<String>>> {
     }
     Ok(rows)
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use arrow::array::{ArrayRef, TimestampMicrosecondArray};
+
+    use super::*;
+
+    #[test]
+    fn formats_timestamps_with_iana_and_fixed_offset_timezones() {
+        // Midnight UTC on January 1 and July 1, 1970.
+        let instants =
+            TimestampMicrosecondArray::from(vec![Some(0), Some(15_638_400_000_000), None]);
+        let zones = [
+            ("utc", "UTC"),
+            ("new_york", "America/New_York"),
+            ("shanghai", "Asia/Shanghai"),
+            ("plus_06", "+06:00"),
+            ("minus_0530", "-05:30"),
+        ];
+        let columns = zones.map(|(name, zone)| {
+            let array: ArrayRef = Arc::new(instants.clone().with_timezone(zone));
+            (name, array)
+        });
+        let batch = RecordBatch::try_from_iter(columns).unwrap();
+        let rows = batches_to_rows(&[batch]).unwrap();
+        assert_eq!(
+            rows[0],
+            [
+                "1970-01-01T00:00:00Z",
+                "1969-12-31T19:00:00-05:00",
+                "1970-01-01T08:00:00+08:00",
+                "1970-01-01T06:00:00+06:00",
+                "1969-12-31T18:30:00-05:30",
+            ]
+        );
+        assert_eq!(
+            rows[1],
+            [
+                "1970-07-01T00:00:00Z",
+                "1970-06-30T20:00:00-04:00",
+                "1970-07-01T08:00:00+08:00",
+                "1970-07-01T06:00:00+06:00",
+                "1970-06-30T18:30:00-05:30",
+            ]
+        );
+        assert_eq!(rows[2], ["null"; 5]);
+    }
+}

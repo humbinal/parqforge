@@ -2,46 +2,76 @@
 name = "parqforge-desktop"
 version.workspace = true
 edition.workspace = true
+rust-version = "1.100"
 license.workspace = true
-description = "GUI previewer for Parquet files (Windows-first, gpui)"
+repository.workspace = true
+description = "GUI previewer for Parquet files (Windows-first, GPUI Kit)"
+
+[package.metadata.wix]
+linker-args = [
+    # 允许重新构建的同版本 MSI 覆盖安装，与 main.wxs 的 AllowSameVersionUpgrades 保持一致。
+    "-sice:ICE61",
+    # 开始菜单快捷方式与主程序分属不同组件，但都随 MainProgram 安装。拆分 Feature 时需恢复此检查。
+    "-sice:ICE69",
+]
 
 # 可执行文件名 ParqForge（Windows 上产出 ParqForge.exe）。
 [[bin]]
 name = "ParqForge"
 path = "src/main.rs"
 
+[features]
+gui-driver = ["gpui-kit/driver"]
+# Local automation only. Keep this out of distributed packages.
+gui-driver-release = ["gui-driver", "gpui-kit/driver-in-release"]
+gui-profiler = ["gpui-kit/profiler"]
+
 [dependencies]
 parqforge-core = { workspace = true }
+csv = "1.4"
+arrow = { workspace = true }
 anyhow = { workspace = true }
+regex = "1.13.2"
 # 表格列宽按内容自适应时计算显示宽度（CJK 双宽）。
-unicode-width = "0.2"
+unicode-width = "0.2.3"
+unicode-segmentation = "1.14.0"
 # 跨平台配置目录（持久化主题/语言等设置）。
-directories = "6"
-# 多语言：词典 locales/app.yaml 编译期内嵌；locale 全局状态与 gpui-component 内置文案共享。
-rust-i18n = "4"
+directories = "6.0.0"
+# 多语言：词典 locales/app.yaml 编译期内嵌；locale 全局状态与 GPUI Kit 内置文案共享。
+rust-i18n = "4.2.4"
 # 设置持久化（config.toml）+ 检查更新 API 的 JSON 解析。
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-toml = "0.8"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+toml = "1.2.3"
 # 检查更新：阻塞式 HTTPS（自带 rustls，无需系统 CA），在后台线程调用一次性查询。
-ureq = "2"
+ureq = "3.6.1"
 
-# GUI 渲染框架：gpui 与 gpui-component 锁定同一 zed rev，两个版本必须成对，
-# 否则依赖图出现两份 gpui 导致类型不兼容。升级时同步更新这两组 rev。
-gpui = { git = "https://github.com/zed-industries/zed", rev = "1d217ee39d381ac101b7cf49d3d22451ac1093fe" }
-gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "1d217ee39d381ac101b7cf49d3d22451ac1093fe", features = ["font-kit", "runtime_shaders"] }
-gpui-component = { git = "https://github.com/longbridge/gpui-component", rev = "7b3b5321f8d25d370f7f23e15c104c4a08431f16" }
-gpui-component-assets = { git = "https://github.com/longbridge/gpui-component", rev = "7b3b5321f8d25d370f7f23e15c104c4a08431f16" }
+# GPUI Kit 统一门面会锁定彼此兼容的 GPUI、组件和资源版本，避免多份 GPUI
+# 进入依赖图。gpui-fast 使用保留式渲染/布局后端，降低大型表格重绘开销。
+gpui-kit = { version = "1.2.0", default-features = false, features = ["gpui-fast", "component", "assets", "x11"] }
+
+[target.'cfg(windows)'.dependencies]
+async-channel = "2.5.0"
+windows-sys = { version = "0.101.0", features = [
+    "Win32_Security_Authorization",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+    "Win32_System_Pipes",
+    "Win32_System_Threading",
+    "Win32_UI_WindowsAndMessaging",
+] }
 
 [build-dependencies]
 # 品牌图标程序化矢量绘制（纯 Rust 抗锯齿光栅；无 C 依赖）。build.rs 经 #[path] 复用 draw.rs。
-tiny-skia = "0.11"
+tiny-skia = "0.12.0"
 # 多尺寸 .ico 编码 + 嵌入 exe（资源管理器/任务栏图标）。
-ico = "0.4"
-png = "0.17"
-winresource = "0.1"
+ico = "0.6.0"
+png = "0.18.1"
+winresource = "0.1.34"
 
 [dev-dependencies]
+parquet = { workspace = true }
+tempfile = "3"
 # 图标预览渲染示例用（examples/render_icon.rs，经 #[path] 复用 draw.rs）。
-png = "0.17"
-tiny-skia = "0.11"
+png = "0.18.1"
+tiny-skia = "0.12.0"

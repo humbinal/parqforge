@@ -12,15 +12,23 @@ path = "src/main.rs"
 
 [dependencies]
 parqforge-core = { workspace = true }
-clap = { version = "4", features = ["derive"] }
-clap_complete = "4"
-comfy-table = "7"
+arrow = { workspace = true }
+csv = "1.4.0"
+rand = "0.10.5"
+clap = { version = "4.6.10", features = ["derive"] }
+clap_complete = "4.6.12"
+comfy-table = "8.0.1"
 anyhow = { workspace = true }
-chrono = "0.4"
-serde_json = "1"
+chrono = "0.4.46"
+serde_json = "1.0.157"
 # 终端宽度探测 + 显示宽度计算（CJK 双宽），用于 pandas 风格列折行与单元格省略。
-terminal_size = "0.4"
-unicode-width = "0.2"
+terminal_size = "0.4.4"
+unicode-width = "0.2.3"
+unicode-segmentation = "1.14.0"
+
+[dev-dependencies]
+tempfile = "3.27.0"
+parquet = { workspace = true }
 
 # cargo-binstall：让 `cargo binstall parqforge-cli` 直接拉 Release 二进制而非源码编译。
 # Linux 同时发布 musl（静态、无 glibc 要求）和 GNU（glibc >= 2.17）版本。binstall 会按
@@ -32,6 +40,11 @@ bin-dir = "pqx{ binary-ext }"
 # binstall 从该 bundle 抽取 bin/pqx.exe。
 [package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
 pkg-url = "{ repo }/releases/download/v{ version }/ParqForge-v{ version }-windows-x86_64.zip"
+pkg-fmt = "zip"
+bin-dir = "bin/pqx{ binary-ext }"
+
+[package.metadata.binstall.overrides.aarch64-pc-windows-msvc]
+pkg-url = "{ repo }/releases/download/v{ version }/ParqForge-v{ version }-windows-aarch64.zip"
 pkg-fmt = "zip"
 bin-dir = "bin/pqx{ binary-ext }"
 

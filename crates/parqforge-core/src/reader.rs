@@ -1,17 +1,21 @@
-use std::fs::File;
-use std::path::Path;
-use std::sync::Arc;
+//! Shared Parquet reader, batch API and row-group selection.
+use arrow::{datatypes::SchemaRef, record_batch::RecordBatch};
+use parquet::arrow::arrow_reader::{ParquetRecordBatchReader, ParquetRecordBatchReaderBuilder};
+use parquet::errors::{ParquetError, Result as ParquetResult};
+use std::{fs::File, path::Path};
 
-use arrow::array::{ArrayRef, StringArray};
-use arrow::compute::concat_batches;
-use arrow::datatypes::{DataType, Field, Schema, SchemaRef};
-use arrow::record_batch::RecordBatch;
-use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
-
-use crate::source::{DataSource, Dataset};
+use crate::source::DataSource;
 use crate::{Error, Result};
 
+mod alignment;
+mod projection;
+mod scan;
+
+pub(crate) use alignment::column_order;
+pub use scan::{Scan, ScanBatch};
+
 const BATCH_SIZE: usize = 8192;
+type FileReader = ParquetRecordBatchReaderBuilder<File>;
 
 /// 一次读取的结果：统一 schema + 若干 RecordBatch。
 pub struct Batch {
@@ -33,37 +37,54 @@ impl Batch {
     }
 }
 
-fn open_builder(path: &Path) -> Result<ParquetRecordBatchReaderBuilder<File>> {
+pub(crate) fn open_builder(path: &Path) -> Result<FileReader> {
     let file = File::open(path).map_err(|e| Error::Io {
         path: path.to_path_buf(),
         source: e,
     })?;
-    Ok(ParquetRecordBatchReaderBuilder::try_new(file)?)
+    ParquetRecordBatchReaderBuilder::try_new(file).map_err(|source| parquet_error(path, source))
 }
 
 // ---------- 单文件 ----------
 
-fn head_file(path: &Path, n: usize) -> Result<(SchemaRef, Vec<RecordBatch>)> {
-    let builder = open_builder(path)?;
-    let schema = builder.schema().clone();
-    if n == 0 {
-        return Ok((schema, vec![]));
+fn parquet_error(path: &Path, source: ParquetError) -> Error {
+    Error::Parquet {
+        path: path.to_path_buf(),
+        source,
     }
-    // LIMIT 下推：读到 n 行即停，不解码整文件。
-    let reader = builder.with_batch_size(BATCH_SIZE).with_limit(n).build()?;
-    let batches = reader.collect::<std::result::Result<Vec<_>, _>>()?;
-    Ok((schema, batches))
 }
 
-fn tail_file(path: &Path, n: usize) -> Result<(SchemaRef, Vec<RecordBatch>)> {
-    let builder = open_builder(path)?;
-    let schema = builder.schema().clone();
-    let meta = builder.metadata().clone();
-    let total = meta.file_metadata().num_rows().max(0) as usize;
-    if n == 0 || total == 0 {
-        return Ok((schema, vec![]));
+fn head_file(
+    builder: FileReader,
+    n: usize,
+    mut offset: usize,
+) -> ParquetResult<ParquetRecordBatchReader> {
+    let mut first_group = 0;
+    let meta = builder.metadata();
+    while offset > 0 && first_group < meta.num_row_groups() {
+        let rows = meta.row_group(first_group).num_rows().max(0) as usize;
+        if offset < rows {
+            break;
+        }
+        offset -= rows;
+        first_group += 1;
     }
+    let builder = if first_group == 0 {
+        builder
+    } else {
+        let groups = (first_group..meta.num_row_groups()).collect();
+        builder.with_row_groups(groups)
+    };
+    // LIMIT 下推：读到 n 行即停，不解码整文件。
+    builder
+        .with_batch_size(BATCH_SIZE)
+        .with_offset(offset)
+        .with_limit(n)
+        .build()
+}
 
+fn tail_file(builder: FileReader, n: usize) -> ParquetResult<ParquetRecordBatchReader> {
+    let meta = builder.metadata();
     // 从尾部挑选恰好覆盖 n 行的 row group，只解码这些，避免全量入内存。
     let mut groups = Vec::new();
     let mut rows_in_selected = 0usize;
@@ -77,48 +98,27 @@ fn tail_file(path: &Path, n: usize) -> Result<(SchemaRef, Vec<RecordBatch>)> {
     groups.reverse();
     let offset = rows_in_selected.saturating_sub(n);
 
-    let reader = builder
+    builder
         .with_row_groups(groups)
         .with_batch_size(BATCH_SIZE)
         .with_offset(offset)
         .with_limit(n)
-        .build()?;
-    let batches = reader.collect::<std::result::Result<Vec<_>, _>>()?;
-    Ok((schema, batches))
+        .build()
 }
 
-fn count_file(path: &Path) -> Result<usize> {
-    let builder = open_builder(path)?;
-    Ok(builder.metadata().file_metadata().num_rows().max(0) as usize)
+pub(crate) fn count_file(path: &Path) -> Result<usize> {
+    Ok(file_rows(&open_builder(path)?))
 }
 
-fn data_schema(path: &Path) -> Result<SchemaRef> {
-    Ok(open_builder(path)?.schema().clone())
+fn file_rows(builder: &FileReader) -> usize {
+    builder.metadata().file_metadata().num_rows().max(0) as usize
 }
 
-// ---------- 分区列拼接 ----------
-
-/// 数据 schema 之后追加分区列；分区值当前统一作为 Utf8 列处理。
-fn full_schema(data: &SchemaRef, partition_cols: &[String]) -> SchemaRef {
-    let mut fields: Vec<Field> = data.fields().iter().map(|f| f.as_ref().clone()).collect();
-    for c in partition_cols {
-        fields.push(Field::new(c, DataType::Utf8, true));
+fn dataset_schema_error(path: &Path, reason: String) -> Error {
+    Error::DatasetSchema {
+        path: path.to_path_buf(),
+        reason,
     }
-    Arc::new(Schema::new(fields))
-}
-
-/// 给一个 batch 追加常量分区列，回填到统一 schema。
-fn append_partitions(
-    batch: &RecordBatch,
-    pvals: &[(String, String)],
-    full: &SchemaRef,
-) -> Result<RecordBatch> {
-    let mut cols: Vec<ArrayRef> = batch.columns().to_vec();
-    for (_k, v) in pvals {
-        let arr = StringArray::from(vec![v.as_str(); batch.num_rows()]);
-        cols.push(Arc::new(arr) as ArrayRef);
-    }
-    Ok(RecordBatch::try_new(full.clone(), cols)?)
 }
 
 // ---------- 公开 API ----------
@@ -137,73 +137,24 @@ pub fn row_count(src: &DataSource) -> Result<usize> {
 }
 
 pub fn read_head(src: &DataSource, n: usize) -> Result<Batch> {
-    match src {
-        DataSource::File(p) => {
-            let (schema, batches) = head_file(p, n)?;
-            Ok(Batch { schema, batches })
-        }
-        DataSource::Dataset(ds) => head_dataset(ds, n),
-    }
+    read_head_with(src, n, 0, &[])
 }
 
 pub fn read_tail(src: &DataSource, n: usize) -> Result<Batch> {
-    match src {
-        DataSource::File(p) => {
-            let (schema, batches) = tail_file(p, n)?;
-            Ok(Batch { schema, batches })
-        }
-        DataSource::Dataset(ds) => tail_dataset(ds, n),
-    }
+    read_tail_with(src, n, &[])
 }
 
-fn head_dataset(ds: &Dataset, n: usize) -> Result<Batch> {
-    let full = full_schema(&data_schema(&ds.files[0].path)?, &ds.partition_cols);
-    let mut out = Vec::new();
-    let mut remaining = n;
-    for f in &ds.files {
-        if remaining == 0 {
-            break;
-        }
-        let (_s, batches) = head_file(&f.path, remaining)?;
-        for b in batches {
-            if remaining == 0 {
-                break;
-            }
-            let take = remaining.min(b.num_rows());
-            let sliced = b.slice(0, take);
-            out.push(append_partitions(&sliced, &f.partition_values, &full)?);
-            remaining -= take;
-        }
-    }
-    Ok(Batch {
-        schema: full,
-        batches: out,
-    })
+/// Preview at a zero-based offset, optionally selecting columns in the requested order.
+pub fn read_head_with(
+    src: &DataSource,
+    n: usize,
+    offset: usize,
+    columns: &[String],
+) -> Result<Batch> {
+    Scan::new(src, columns)?.head(n, offset)
 }
 
-fn tail_dataset(ds: &Dataset, n: usize) -> Result<Batch> {
-    let full = full_schema(&data_schema(&ds.files[0].path)?, &ds.partition_cols);
-    let mut parts: Vec<RecordBatch> = Vec::new();
-    let mut remaining = n;
-    // 从最后一个文件往前取，直到凑够 n 行。
-    for f in ds.files.iter().rev() {
-        if remaining == 0 {
-            break;
-        }
-        let (schema, batches) = tail_file(&f.path, remaining)?;
-        if batches.is_empty() {
-            continue;
-        }
-        let one = concat_batches(&schema, &batches)?;
-        let rows = one.num_rows();
-        let take = remaining.min(rows);
-        let sliced = one.slice(rows - take, take);
-        parts.push(append_partitions(&sliced, &f.partition_values, &full)?);
-        remaining -= take;
-    }
-    parts.reverse();
-    Ok(Batch {
-        schema: full,
-        batches: parts,
-    })
+/// Preview the last rows, optionally selecting columns in the requested order.
+pub fn read_tail_with(src: &DataSource, n: usize, columns: &[String]) -> Result<Batch> {
+    Scan::new(src, columns)?.tail(n)
 }

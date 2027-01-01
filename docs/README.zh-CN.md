@@ -1,140 +1,107 @@
 <p align="center">
-  <img src="assets/parqforge-logo.png" alt="ParqForge logo" width="180">
+  <img src="assets/parqforge-logo.png" alt="ParqForge" width="128">
 </p>
 
 <h1 align="center">ParqForge</h1>
 
-<p align="center">面向数据工作的 Parquet 查看与探索工具。</p>
+<p align="center">在本地查看 Parquet 文件和 Hive 分区数据集。</p>
 
 <p align="center">
-  <a href="https://github.com/humbinal/parqforge/releases"><img src="https://img.shields.io/github/v/release/humbinal/parqforge?include_prereleases&style=flat-square" alt="Release"></a>
-  <img src="https://img.shields.io/badge/Language-Rust-orange?style=flat-square" alt="Rust">
-  <img src="https://img.shields.io/badge/GUI-GPUI-blueviolet?style=flat-square" alt="GUI：GPUI">
-  <a href="https://parquet.apache.org/"><img src="https://img.shields.io/badge/Apache%20Parquet-Data%20Format-50ABF1?style=flat-square&logo=apacheparquet&logoColor=white" alt="Apache Parquet"></a>
-  <a href="https://arrow.apache.org/"><img src="https://img.shields.io/badge/Apache%20Arrow-Columnar%20Data-2A5CAA?style=flat-square&logo=apachearrow&logoColor=white" alt="Apache Arrow"></a>
-  <img src="https://img.shields.io/badge/License-Apache_2.0-blue?style=flat-square" alt="许可证：Apache 2.0">
+  <a href="https://github.com/humbinal/parqforge/releases/latest"><img src="https://img.shields.io/github/v/release/humbinal/parqforge?style=flat-square" alt="Release"></a>
+  <img src="https://img.shields.io/badge/Rust-CLI%20%2B%20Desktop-orange?style=flat-square" alt="Rust CLI and Desktop">
+  <a href="../LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue?style=flat-square" alt="Apache-2.0"></a>
 </p>
 
-[English README](../README.md)
+[English](../README.md) · [使用指南](USAGE.zh-CN.md) · [更新日志](CHANGELOG.md) · [开发与发布](DEVELOPMENT.md) · [路线图](ROADMAP.md)
 
-ParqForge 是一个本地运行的 Parquet 工具集，用于查看单个 Parquet 文件和 Hive 分区数据集。项目提供适合脚本和管道使用的
-CLI，以及 Windows 优先的桌面查看器。
+- **ParqForge Desktop** 是 Windows 桌面查看器，可浏览分区、查找记录、查看字段和元数据，支持导出 CSV、JSON 和 JSONL。
+- **`pqx`** 是 Windows、Linux 和 macOS 命令行工具，可检查字段一致性、预览首尾、随机采样，或导出 CSV、JSON 和 JSONL。
 
-## 特性
+两者都以只读方式打开 Parquet 文件。
 
-- 查看 schema 和文件元信息：列、类型、可空性、压缩、编码、row groups、行数和分区信息。
-- 以树形结构浏览分区数据集，显示 Parquet 文件名、大小和创建时间。
-- 使用 `head`、`tail` 和 `cat` 预览数据，行号从 1 开始。
-- 同时支持单个 `.parquet` 文件和 `key=value/` 分区目录。
-- 支持 Bash、Zsh、Fish、PowerShell 和 Elvish 补全。
-- Windows 下使用 ParqForge Desktop 图形界面打开文件和数据集。
-- 当前版本以只读为主，不修改 Parquet 数据。
+## 下载与安装
 
-## 安装
+[下载最新稳定版](https://github.com/humbinal/parqforge/releases/latest) · [所有版本](https://github.com/humbinal/parqforge/releases)
 
-### CLI
+| 平台 | x86_64 | ARM64 | 说明 |
+| --- | :---: | :---: | --- |
+| Windows 安装版 | [MSI](https://github.com/humbinal/parqforge/releases/download/v0.2.0/ParqForge-v0.2.0-windows-x86_64.msi) | [MSI](https://github.com/humbinal/parqforge/releases/download/v0.2.0/ParqForge-v0.2.0-windows-aarch64.msi) | 含桌面版和 `pqx`。双击打开 `.parquet` 文件，从右键菜单打开文件夹 |
+| Windows 便携版 | [ZIP](https://github.com/humbinal/parqforge/releases/download/v0.2.0/ParqForge-v0.2.0-windows-x86_64.zip) | [ZIP](https://github.com/humbinal/parqforge/releases/download/v0.2.0/ParqForge-v0.2.0-windows-aarch64.zip) | 含桌面版和 `pqx`。解压即用，无需安装 |
+| Linux GNU | [tar.gz](https://github.com/humbinal/parqforge/releases/download/v0.2.0/parqforge-cli-v0.2.0-linux-x86_64-gnu.tar.gz) | [tar.gz](https://github.com/humbinal/parqforge/releases/download/v0.2.0/parqforge-cli-v0.2.0-linux-aarch64-gnu.tar.gz) | 仅含 `pqx`。需要 glibc 2.17 或更高版本 |
+| Linux musl | [tar.gz](https://github.com/humbinal/parqforge/releases/download/v0.2.0/parqforge-cli-v0.2.0-linux-x86_64-musl.tar.gz) | [tar.gz](https://github.com/humbinal/parqforge/releases/download/v0.2.0/parqforge-cli-v0.2.0-linux-aarch64-musl.tar.gz) | 仅含 `pqx`。静态链接，无需 glibc |
+| macOS | [Intel](https://github.com/humbinal/parqforge/releases/download/v0.2.0/parqforge-cli-v0.2.0-macos-x86_64.tar.gz) | [Apple Silicon](https://github.com/humbinal/parqforge/releases/download/v0.2.0/parqforge-cli-v0.2.0-macos-aarch64.tar.gz) | 仅含 `pqx` |
 
-使用 [`cargo-binstall`](https://github.com/cargo-bins/cargo-binstall) 安装预编译 CLI：
+下载后可用 Linux 的 `sha256sum` 或 PowerShell 的 `Get-FileHash` 计算 SHA-256，与 [SHA256SUMS.txt](https://github.com/humbinal/parqforge/releases/download/v0.2.0/SHA256SUMS.txt) 中的同名条目比对。
+
+### Windows
+
+**MSI**　安装程序会创建开始菜单快捷方式，并将 `pqx` 加入系统 `PATH`。若双击 `.parquet` 文件时打开了其他程序，可将 ParqForge 设为默认应用。Windows 11 下，右键单击文件夹，选择「显示更多选项 → 使用 ParqForge 打开」。新开一个终端，运行 `pqx --version` 验证。
+
+**便携 ZIP**　解压到任意目录，双击 `ParqForge.exe`。在解压目录打开 PowerShell，运行 `.\bin\pqx.exe --version`。使用下文命令时，将 `pqx` 替换为 `.\bin\pqx.exe`，或自行将 `bin` 目录加入 `PATH`。
+
+如需通过 WinGet 安装，可运行 `winget install --id humbinal.ParqForge -e`。
+
+若启动时提示缺少 `VCRUNTIME140.dll`，请参阅 [Visual C++ 运行库安装说明](USAGE.zh-CN.md#常见问题)。
+
+### Linux
+
+用 `uname -m` 查看架构。`x86_64` 选 x86_64，`aarch64` 选 ARM64。在下载目录执行以下命令，将 GNU 版 `pqx` 安装到 `/usr/local/bin/`。使用 musl 版时，将文件名中的 `gnu` 替换为 `musl`。
 
 ```sh
-cargo binstall parqforge-cli
+tar -xzf "parqforge-cli-v0.2.0-linux-$(uname -m)-gnu.tar.gz" pqx
+sudo install -Dm755 pqx /usr/local/bin/pqx
+pqx --version
 ```
 
-也可以从 [Releases](https://github.com/humbinal/parqforge/releases) 下载对应平台压缩包，并将 `pqx` 加入 `PATH`。Linux
-同时提供两类包：
+没有管理员权限时，可直接运行 `./pqx --help`。
 
-- `*-linux-*-musl.tar.gz`（推荐）：静态链接，不要求服务器安装特定版本的 glibc。
-- `*-linux-*-gnu.tar.gz`：动态链接 GNU 版，要求 glibc 2.17 或更高版本。
+### macOS
 
-### Windows 桌面版
+在下载目录解压后即可运行。Intel 机型将 `aarch64` 替换为 `x86_64`。
 
-使用 WinGet 安装：
-
-```powershell
-winget install humbinal.ParqForge
+```sh
+tar -xzf parqforge-cli-v0.2.0-macos-aarch64.tar.gz pqx
+./pqx --version
 ```
-
-也可以从 [Releases](https://github.com/humbinal/parqforge/releases) 下载 MSI 安装包或便携版 bundle。MSI 会安装
-`ParqForge.exe` 和 `pqx.exe`，将 `pqx` 加入系统 `PATH`，注册 `.parquet` 文件关联，并创建开始菜单快捷方式。
 
 ## 快速开始
 
-```sh
-# 查看 schema 和数据集元信息
-pqx inspect data.parquet
+下载 [城市天气示例（ZIP，109 KB）](assets/city_weather.zip) 并解压。参照[使用指南](USAGE.zh-CN.md)浏览分区，查看一座城市的逐小时气温。
 
-# 浏览分区数据集
-pqx tree dataset/
+**桌面版**　将文件或分区目录拖入窗口。打开目录时默认预览首个文件，点击左侧「全部数据」切换到整个数据集。按 `Ctrl+F` 查找当前页，双击单元格查看完整值。按 `Ctrl+E` [导出所选数据或整个数据集](USAGE.zh-CN.md#桌面版导出)。
 
-# 预览数据
-pqx head data.parquet -n 20
-pqx tail data.parquet -n 20
-pqx cat data.parquet -n 5
-```
-
-所有命令都支持 `--help`。查看全部命令或某个命令的详细选项：
+**命令行**　在 `city_weather` 的上级目录运行以下命令。
 
 ```sh
+pqx inspect city_weather/
+pqx head city_weather/ -n 10
+pqx tree city_weather/
+pqx check city_weather/
+pqx cat city_weather/ -n 5
+pqx cat city_weather/ --sample 100 -o sample.jsonl
+pqx cat city_weather/ -o data.csv
 pqx --help
-pqx inspect --help
-pqx tree --help
 ```
 
-## CLI 命令
+**注意导出范围**　`cat -n 5` 预览首尾各 5 行，`--sample 100` 随机选取最多 100 行。`cat -o data.csv` 默认导出全部行，Shell 重定向全量输出需加 `--all`。
 
-| 命令                      | 用途                        |
-|---------------------------|-----------------------------|
-| `pqx inspect <path>`      | 查看 schema 和数据集元信息  |
-| `pqx tree <path>`         | 以树形结构查看 Parquet 文件 |
-| `pqx head <path>`         | 查看前若干行                |
-| `pqx tail <path>`         | 查看后若干行                |
-| `pqx cat <path>`          | 查看前后数据                |
-| `pqx completions <shell>` | 生成 Shell 补全脚本         |
+查看完整[使用指南](USAGE.zh-CN.md)，了解如何选择列、快速预览大目录、检查分区、复制筛选结果和启用命令补全。
 
-`<path>` 可以是单个 Parquet 文件，也可以是类似 `date=2026-07-19/region=us/` 的 Hive 分区目录。
+## 反馈与支持
 
-## Shell 补全
+欢迎[反馈问题或建议](https://github.com/humbinal/parqforge/issues)。报告问题时请附上版本、操作系统和最小复现步骤，避免上传敏感数据。
 
-```sh
-pqx completions bash
-pqx completions zsh
-pqx completions fish
-pqx completions powershell
-pqx completions elvish
-```
+<details>
+<summary>赞助 ParqForge</summary>
 
-Bash 临时加载：
+自愿赞助用于项目维护、测试与文档改进。
 
-```sh
-source <(pqx completions bash)
-```
+<a href="https://ko-fi.com/humbinal"><img src="assets/ko-fi-logo.png" alt="Ko-fi" width="160"></a>
 
-PowerShell 临时加载：
+| 微信支付 | 支付宝 |
+| --- | --- |
+| <img src="assets/wechat-pay-qr.png" alt="WeChat Pay" width="200"> | <img src="assets/alipay-qr.png" alt="Alipay" width="200"> |
 
-```powershell
-pqx completions powershell | Out-String | Invoke-Expression
-```
+</details>
 
-`pqx` 只输出补全脚本，不会自动修改 Shell 配置。
-
-## 支持项目
-
-如果 ParqForge 对你的工作有帮助，欢迎支持项目的持续开发。赞助完全自愿，主要用于项目维护、文档完善、测试以及后续功能改进。
-
-<a href="https://ko-fi.com/humbinal"><img src="assets/ko-fi-logo.png" alt="通过 Ko-fi 支持 ParqForge" width="240"></a>
-
-中国用户可以扫描对应的二维码进行支持：
-
-| 微信支付                                                              |
-|-----------------------------------------------------------------------|
-| 微信扫一扫，请作者喝杯咖啡 ☕                                         |
-| <img src="assets/wechat-pay-qr.png" alt="微信支付二维码" width="280"> |
-
-| 支付宝                                                          |
-|-----------------------------------------------------------------|
-| 支付宝扫一扫，请作者喝杯咖啡 ☕                                 |
-| <img src="assets/alipay-qr.png" alt="支付宝二维码" width="280"> |
-
-## 许可证
-
-Apache-2.0，详见 [LICENSE](../LICENSE)。
+[Apache-2.0](../LICENSE)

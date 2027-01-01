@@ -32,18 +32,20 @@ pub fn current_version() -> &'static str {
 
 /// 阻塞查询最新稳定版；失败（含网络不可达）返回可读错误串。放到后台线程调用。
 pub fn check_latest() -> Result<Latest, String> {
-    let agent = ureq::AgentBuilder::new()
-        .timeout_connect(std::time::Duration::from_secs(5))
-        .timeout_read(std::time::Duration::from_secs(10))
-        .build();
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_connect(Some(std::time::Duration::from_secs(5)))
+        .timeout_per_read(Some(std::time::Duration::from_secs(10)))
+        .build()
+        .into();
     let body = agent
         .get(LATEST_API)
         // GitHub API 要求带 User-Agent，否则 403。
-        .set("User-Agent", "ParqForge-update-check")
-        .set("Accept", "application/vnd.github+json")
+        .header("User-Agent", "ParqForge-update-check")
+        .header("Accept", "application/vnd.github+json")
         .call()
         .map_err(|e| e.to_string())?
-        .into_string()
+        .into_body()
+        .read_to_string()
         .map_err(|e| e.to_string())?;
     let rel: GhRelease = serde_json::from_str(&body).map_err(|e| e.to_string())?;
     Ok(Latest {

@@ -7,6 +7,9 @@ repository.workspace = true
 description = "Core library for reading and previewing Parquet files and Hive-partitioned datasets"
 
 [dependencies]
-arrow = { workspace = true }
+arrow = { workspace = true, features = ["chrono-tz"] }
 parquet = { workspace = true }
 thiserror = { workspace = true }
+anyhow = { workspace = true }
+csv = "1.4"
+tempfile = "3.27"

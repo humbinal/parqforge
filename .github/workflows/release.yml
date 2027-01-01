@@ -1,158 +1,204 @@
 name: release
 
-# 统一 Release：一个 tag（vX.Y.Z）触发，CLI 三平台 + GUI(Windows) 全部汇总到同一 Release。
 on:
+  workflow_dispatch:
   push:
-    tags:
-      - "v*"
+    tags: ['v*']
 
+# Only draft creation on a tag push requires write access.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  # ---------- CLI：Linux / macOS 裸二进制（Windows CLI 改由便携 bundle 承载）----------
-  # Linux 同时发布：
-  # - musl：静态链接，不要求目标机安装特定版本的 glibc；
-  # - gnu：通过 CentOS 7 构建镜像固定为 glibc 2.17 基线，兼容 RHEL/CentOS 7 及更新系统。
+  check:
+    if: github.event_name == 'workflow_dispatch' || !github.event.deleted
+    runs-on: windows-2025
+    env:
+      # Keep the desktop dependency graph within the hosted runner's disk budget.
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Resolve and validate the workspace version
+        id: version
+        shell: pwsh
+        run: |
+          $metadata = cargo metadata --locked --no-deps --format-version 1 | ConvertFrom-Json
+          $versions = @($metadata.packages.version | Sort-Object -Unique)
+          if ($versions.Count -ne 1 -or $versions[0] -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') {
+              throw "Expected a single stable workspace version, got $versions"
+          }
+          $tag = "v$($versions[0])"
+          if ($env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF_NAME -cne $tag) {
+              throw "Expected tag $tag, got $env:GITHUB_REF_NAME"
+          }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked --workspace --all-targets --no-deps -- -D warnings
+      - run: cargo test --locked --workspace --all-targets
+
   cli:
+    needs: check
     name: cli-${{ matrix.target }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-24.04, target: x86_64-unknown-linux-musl,  rust_target: x86_64-unknown-linux-musl,  platform: linux, arch: x86_64, libc: musl, builder: cross }
-          - { os: ubuntu-24.04, target: aarch64-unknown-linux-musl, rust_target: aarch64-unknown-linux-musl, platform: linux, arch: aarch64, libc: musl, builder: cross }
-          - { os: ubuntu-24.04, target: x86_64-unknown-linux-gnu,  rust_target: x86_64-unknown-linux-gnu,  platform: linux, arch: x86_64, libc: gnu, builder: cross }
-          - { os: ubuntu-24.04, target: aarch64-unknown-linux-gnu, rust_target: aarch64-unknown-linux-gnu, platform: linux, arch: aarch64, libc: gnu, builder: cross }
-          - { os: macos-latest,   target: x86_64-apple-darwin,       platform: macos,   arch: x86_64 }
-          - { os: macos-latest,   target: aarch64-apple-darwin,      platform: macos,   arch: aarch64 }
+          - { os: ubuntu-24.04, target: x86_64-unknown-linux-gnu, platform: linux-x86_64-gnu }
+          - { os: ubuntu-24.04, target: aarch64-unknown-linux-gnu, platform: linux-aarch64-gnu }
+          - { os: ubuntu-24.04, target: x86_64-unknown-linux-musl, platform: linux-x86_64-musl }
+          - { os: ubuntu-24.04, target: aarch64-unknown-linux-musl, platform: linux-aarch64-musl }
+          - { os: macos-latest, target: x86_64-apple-darwin, platform: macos-x86_64 }
+          - { os: macos-latest, target: aarch64-apple-darwin, platform: macos-aarch64 }
+    env:
+      TARGET: ${{ matrix.target }}
+      ASSET: parqforge-cli-${{ needs.check.outputs.tag }}-${{ matrix.platform }}.tar.gz
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.rust_target || matrix.target }}
-      - name: Install cross (Linux)
-        if: matrix.builder == 'cross'
-        run: |
-          cargo install cross --git https://github.com/cross-rs/cross
-      - name: Build CLI
+          targets: ${{ matrix.target }}
+      - name: Install cross
+        if: runner.os == 'Linux'
+        run: cargo install cross --locked --git https://github.com/cross-rs/cross --rev c6efdb2f20a51d552338ba95cbc51de406a944aa
+      - name: Build and package pqx
         shell: bash
         run: |
-          if [[ "${{ matrix.builder }}" == "cross" ]]; then
-            cross build --release -p parqforge-cli --target "${{ matrix.target }}"
-          else
-            cargo build --release -p parqforge-cli --target "${{ matrix.target }}"
+          builder=cargo
+          if [[ "$RUNNER_OS" == Linux ]]; then builder=cross; fi
+          "$builder" build --locked --release -p parqforge-cli --target "$TARGET"
+          bin="target/$TARGET/release/pqx"
+          if [[ "$TARGET" == *-musl ]]; then
+            dynamic=$(readelf -d "$bin")
+            if [[ "$dynamic" == *"(NEEDED)"* ]]; then
+              echo "Expected a statically linked musl binary" >&2
+              exit 1
+            fi
+          elif [[ "$TARGET" == *-gnu ]]; then
+            required=$(readelf --version-info "$bin" | grep -oE 'GLIBC_[0-9.]+' | sort -V | tail -n 1)
+            echo "Highest required glibc symbol: $required"
+            test -n "$required"
+            test "$(printf '%s\n' GLIBC_2.17 "$required" | sort -V | tail -n 1)" = GLIBC_2.17
           fi
-      - name: Verify Linux ABI baseline
-        if: matrix.platform == 'linux'
-        shell: bash
-        run: |
-          BIN="target/${{ matrix.rust_target }}/release/pqx"
-          if [[ "${{ matrix.libc }}" == "musl" ]]; then
-            ! readelf -d "$BIN" | grep -q '(NEEDED)'
-          else
-            required_glibc="$(readelf --version-info "$BIN" | grep -o 'GLIBC_[0-9.]*' | sort -V | tail -n 1)"
-            echo "Highest required glibc symbol: $required_glibc"
-            test -n "$required_glibc"
-            test "$(printf '%s\n%s\n' 'GLIBC_2.17' "$required_glibc" | sort -V | tail -n 1)" = 'GLIBC_2.17'
-          fi
-      - name: Package
-        shell: bash
-        run: |
-          NAME="parqforge-cli-${{ github.ref_name }}-${{ matrix.platform }}-${{ matrix.arch }}${{ matrix.libc && format('-{0}', matrix.libc) || '' }}"
-          # -C 进入 release 目录，仅打包 pqx 本身（不带路径层级）。
-          tar -C "target/${{ matrix.rust_target || matrix.target }}/release" -czf "$NAME.tar.gz" pqx
-          echo "ASSET=$NAME.tar.gz" >> "$GITHUB_ENV"
-      - uses: softprops/action-gh-release@v2
+          # Avoid AppleDouble metadata entries in macOS archives.
+          COPYFILE_DISABLE=1 tar -czf "$ASSET" -C "target/$TARGET/release" pqx
+      - uses: actions/upload-artifact@v7
         with:
-          files: ${{ env.ASSET }}
+          name: build-${{ matrix.platform }}
+          path: ${{ env.ASSET }}
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
 
-  # ---------- GUI：Windows（MSI 安装器 + 便携 zip）----------
-  gui:
-    name: gui-windows
-    runs-on: windows-latest
+  windows:
+    needs: check
+    name: windows-${{ matrix.arch }}
+    runs-on: windows-2025
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, aarch64]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
-      # GUI + CLI 都构建到 target/release：MSI 会同时打包 ParqForge.exe 与 pqx.exe。
-      - name: Build GUI + CLI
-        run: cargo build --release -p parqforge-desktop -p parqforge-cli
-      # 便携（绿色）bundle：GUI + CLI 一体，目录布局与 MSI 安装后一致
-      #   ParqForge.exe
-      #   bin/pqx.exe
-      # 先 stage 到干净目录再打包，避免把 target/release 层级也压进 zip。
-      - name: Package portable bundle
-        shell: bash
-        run: |
-          NAME="ParqForge-${{ github.ref_name }}-windows-x86_64.zip"
-          rm -rf stage && mkdir -p stage/bin
-          cp target/release/ParqForge.exe stage/
-          cp target/release/pqx.exe stage/bin/
-          (cd stage && 7z a "../$NAME" ParqForge.exe bin)
-          echo "ZIP_ASSET=$NAME" >> "$GITHUB_ENV"
-      # MSI 安装器：cargo-wix 读取 crates/parqforge-desktop/wix/main.wxs。
-      # 依赖 windows runner 预装的 WiX Toolset v3（candle/light）。
+        with:
+          targets: ${{ matrix.arch }}-pc-windows-msvc
       - name: Install cargo-wix
         run: cargo install cargo-wix --version 0.3.9 --locked
-      - name: Build MSI
-        shell: bash
+      - name: Configure ARM64 native dependencies
+        if: matrix.arch == 'aarch64'
+        shell: pwsh
         run: |
-          NAME="ParqForge-${{ github.ref_name }}-windows-x86_64.msi"
-          cargo wix -p parqforge-desktop --no-build --nocapture --output "$NAME"
-          echo "MSI_ASSET=$NAME" >> "$GITHUB_ENV"
-      - uses: softprops/action-gh-release@v2
+          # aws-lc-sys needs clang-cl for ARM64 assembly. GPUI builds shaders on the x64 host.
+          $clang = (Get-Command clang-cl.exe -ErrorAction Stop).Source
+          $sdk = Get-ItemPropertyValue 'HKLM:\SOFTWARE\Microsoft\Windows Kits\Installed Roots' KitsRoot10
+          $fxc = Get-ChildItem "$sdk/bin/*/x64/fxc.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+          if (!$fxc) { throw 'Missing Windows SDK x64 shader compiler (fxc.exe)' }
+          "CC_aarch64_pc_windows_msvc=$clang" >> $env:GITHUB_ENV
+          "GPUI_FXC_PATH=$($fxc.FullName)" >> $env:GITHUB_ENV
+      - name: Build and verify MSI and portable ZIP
+        shell: pwsh
+        run: ./packaging/windows/package.ps1 -Architecture ${{ matrix.arch }} -Tag ${{ needs.check.outputs.tag }}
+      - uses: actions/upload-artifact@v7
         with:
-          files: |
-            ${{ env.ZIP_ASSET }}
-            ${{ env.MSI_ASSET }}
+          name: build-windows-${{ matrix.arch }}
+          path: target/dist/
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
 
-  # ---------- 校验和：所有产物就绪后汇总 SHA256SUMS ----------
-  checksums:
-    name: checksums
-    needs: [cli, gui]
-    runs-on: ubuntu-latest
+  verify:
+    needs: [check, cli, windows]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # Keep each job's directory separate so duplicate filenames cannot hide one another.
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: build-*
+          path: builds
+      - name: Check all ten packages and generate SHA256SUMS.txt
+        run: |
+          python3 packaging/verify_release.py ${{ needs.check.outputs.tag }} builds dist
+          cd dist
+          sha256sum --strict --check SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - uses: actions/upload-artifact@v7
+        id: bundle
+        with:
+          name: ParqForge-${{ needs.check.outputs.tag }}
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+      - name: Link the verified bundle in the run summary
+        env:
+          URL: ${{ steps.bundle.outputs.artifact-url }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: echo "[ParqForge $TAG — 10 packages and SHA256SUMS.txt]($URL)" >> "$GITHUB_STEP_SUMMARY"
+
+  draft:
+    if: github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted
+    needs: [check, verify]
+    runs-on: ubuntu-24.04
+    concurrency: draft-${{ github.ref }}
     permissions:
       contents: write
     steps:
-      - name: Download release assets
+      - uses: actions/download-artifact@v8
+        with:
+          name: ParqForge-${{ needs.check.outputs.tag }}
+          path: dist
+      - name: Create a draft for a new tag only
+        working-directory: dist
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.check.outputs.tag }}
         run: |
-          mkdir dist
-          gh release download "${{ github.ref_name }}" \
-            --repo "${{ github.repository }}" --dir dist
-      - name: Generate SHA256SUMS.txt
-        run: |
-          cd dist
-          sha256sum * > SHA256SUMS.txt
-          cat SHA256SUMS.txt
-      - uses: softprops/action-gh-release@v2
-        with:
-          files: dist/SHA256SUMS.txt
-
-  # ---------- winget：MSI 上架后自动向 microsoft/winget-pkgs 提交清单 PR ----------
-  # 前提：
-  #   1) 该包的首个版本需先手工提一次 PR（用 packaging/winget/ 的清单）；此后本 job 自动接管。
-  #   2) 需要一个对你 fork 的 winget-pkgs 有 public_repo 权限的 PAT，存为仓库 secret WINGET_TOKEN。
-  # 行为：从本次 Release 抓 .msi、自动算 SHA256、生成新版本清单并提 PR。仅需发 Release。
-  winget:
-    name: winget-submit
-    needs: [gui]
-    runs-on: ubuntu-latest
-    # 默认关闭：仅当仓库变量 ENABLE_WINGET=true 时运行。
-    # 启用前提：包首个版本已手工上架 winget-pkgs，且已配置 secret WINGET_TOKEN。
-    if: ${{ vars.ENABLE_WINGET == 'true' }}
-    steps:
-      # winget 包版本用去掉前导 v 的 tag（与 packaging/winget 清单的 0.1.0 命名一致）。
-      - name: Resolve version
-        id: ver
-        run: echo "value=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
-      - name: Submit to winget-pkgs
-        uses: vedantmgoyal9/winget-releaser@v2
-        with:
-          identifier: humbinal.ParqForge
-          version: ${{ steps.ver.outputs.value }}
-          installers-regex: '\.msi$'
-          release-tag: ${{ github.ref_name }}
-          token: ${{ secrets.WINGET_TOKEN }}
+          sha256sum --strict --check SHA256SUMS.txt
+          test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$GITHUB_SHA"
+          # Never overwrite an existing draft or a published release on a rerun.
+          tags=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[].tag_name')
+          if grep -Fxq "$TAG" <<< "$tags"; then
+            echo "Release or draft for $TAG already exists. Review it on GitHub." >&2
+            exit 1
+          fi
+          gh release create "$TAG" --verify-tag --draft --title "ParqForge $TAG" \
+            --notes "[Changelog](https://github.com/$GH_REPO/blob/$TAG/docs/CHANGELOG.md)" \
+            ./*.msi ./*.zip ./*.tar.gz SHA256SUMS.txt

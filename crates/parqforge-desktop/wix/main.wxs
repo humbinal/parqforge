@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="windows-1252"?>
+<?xml version="1.0" encoding="utf-8"?>
 <!--
   ParqForge Windows 安装器（WiX v3，供 cargo-wix 使用）。
 
@@ -25,20 +25,27 @@
       Codepage="1252"
       Version="$(var.Version)">
 
+    <!-- cargo-wix sets Candle -arch and Platform from the Rust target. Arm64 requires Windows Installer 5.0. -->
+    <?if $(var.Platform) = arm64 ?>
+      <?define MinInstallerVersion = "500" ?>
+    <?else?>
+      <?define MinInstallerVersion = "450" ?>
+    <?endif?>
     <Package
         Id="*"
         Keywords="Installer"
         Description="ParqForge - Parquet toolkit"
         Manufacturer="humbinal"
-        InstallerVersion="450"
+        InstallerVersion="$(var.MinInstallerVersion)"
         Languages="1033"
         Compressed="yes"
         InstallScope="perMachine"
         SummaryCodepage="1252" />
 
-    <!-- 新版就地覆盖旧版；禁止降级安装。 -->
+    <!-- 允许重新构建的同版本测试包互相替换，仍禁止安装更低的产品版本。 -->
     <MajorUpgrade
         Schedule="afterInstallInitialize"
+        AllowSameVersionUpgrades="yes"
         DowngradeErrorMessage="A newer version of ParqForge is already installed." />
 
     <!-- high = LZX 高压缩（大窗口），显著减小内嵌 CAB 体积；默认 mszip 压缩弱、MSI 会明显偏大。 -->
@@ -108,6 +115,20 @@
                 Key="Software\Classes\Applications\ParqForge.exe\shell\open\command"
                 Value="&quot;[#ParqForgeExe]&quot; &quot;%1&quot;"
                 Type="string" />
+
+            <!-- 静态目录菜单。Explorer 从 exe 的字符串资源 101 加载菜单文本，不探测目录内容。 -->
+            <RegistryKey Root="HKLM" Key="Software\Classes\Directory\shell\ParqForge">
+              <RegistryValue Name="MUIVerb" Type="string" Value="@[#ParqForgeExe],-101" />
+              <RegistryValue Name="Icon" Type="string" Value="&quot;[#ParqForgeExe]&quot;,0" />
+              <RegistryValue Name="MultiSelectModel" Type="string" Value="Single" />
+              <RegistryValue Key="command" Type="string" Value="&quot;[#ParqForgeExe]&quot; &quot;%1&quot;" />
+            </RegistryKey>
+            <RegistryKey Root="HKLM" Key="Software\Classes\Directory\Background\shell\ParqForge">
+              <RegistryValue Name="MUIVerb" Type="string" Value="@[#ParqForgeExe],-101" />
+              <RegistryValue Name="Icon" Type="string" Value="&quot;[#ParqForgeExe]&quot;,0" />
+              <!-- 以 \. 结尾，避免盘符根目录末尾的反斜杠转义命令行的闭引号。 -->
+              <RegistryValue Key="command" Type="string" Value="&quot;[#ParqForgeExe]&quot; &quot;%V\.&quot;" />
+            </RegistryKey>
           </Component>
 
           <!-- CLI：bin\pqx.exe，并把 bin 目录加入系统 PATH（卸载时移除）。 -->

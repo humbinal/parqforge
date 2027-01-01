@@ -1,6 +1,13 @@
-use std::path::{Path, PathBuf};
+use std::{
+    collections::VecDeque,
+    io::ErrorKind,
+    path::{Path, PathBuf},
+};
 
 use crate::{Error, Result};
+
+mod preview;
+pub use preview::open_preview;
 
 /// 数据来源：单个 Parquet 文件，或一个分区数据集目录。
 pub enum DataSource {
@@ -26,7 +33,7 @@ pub struct PartitionedFile {
 /// 打开一个路径：文件 → [`DataSource::File`]；目录 → 发现分区数据集。
 pub fn open(path: impl AsRef<Path>) -> Result<DataSource> {
     let path = path.as_ref();
-    let meta = std::fs::metadata(path).map_err(|_| Error::NotFound(path.to_path_buf()))?;
+    let meta = source_metadata(path)?;
     if meta.is_file() {
         Ok(DataSource::File(path.to_path_buf()))
     } else if meta.is_dir() {
@@ -36,72 +43,172 @@ pub fn open(path: impl AsRef<Path>) -> Result<DataSource> {
     }
 }
 
+pub(crate) fn source_metadata(path: &Path) -> Result<std::fs::Metadata> {
+    std::fs::metadata(path).map_err(|source| {
+        if source.kind() == ErrorKind::NotFound {
+            Error::NotFound(path.to_path_buf())
+        } else {
+            Error::Io {
+                path: path.to_path_buf(),
+                source,
+            }
+        }
+    })
+}
+
+/// List candidate paths only, even if they belong to unrelated datasets.
+pub fn parquet_paths(root: &Path) -> Result<Vec<PathBuf>> {
+    let mut paths = Vec::new();
+    if source_metadata(root)?.is_file() {
+        if is_parquet(root) {
+            paths.push(root.to_owned());
+        }
+    } else {
+        walk(root, |path| {
+            paths.push(path);
+            Ok(())
+        })?;
+    }
+    if paths.is_empty() {
+        return Err(Error::EmptyDataset(root.to_owned()));
+    }
+    paths.sort_unstable();
+    Ok(paths)
+}
+
+fn is_parquet(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("parquet"))
+}
+
 /// 递归发现目录下的 parquet 文件，并从路径段解析 Hive 分区键。
 fn discover(root: &Path) -> Result<Dataset> {
-    let mut parquet_files = Vec::new();
-    walk(root, &mut parquet_files)?;
-    parquet_files.sort();
-    if parquet_files.is_empty() {
-        return Err(Error::EmptyDataset(root.to_path_buf()));
-    }
+    let files = discover_files(root, |_| Ok(()))?;
+    dataset(root, files)
+}
 
-    let mut files = Vec::with_capacity(parquet_files.len());
-    let mut cols: Option<Vec<String>> = None;
-
-    for path in parquet_files {
-        let rel = path.strip_prefix(root).unwrap_or(path.as_path());
-        let mut kvs = Vec::new();
-        if let Some(parent) = rel.parent() {
-            for comp in parent.components() {
-                if let std::path::Component::Normal(os) = comp
-                    && let Some((k, v)) = os.to_str().and_then(|s| s.split_once('='))
-                {
-                    kvs.push((k.to_string(), v.to_string()));
-                }
-            }
+fn dataset(root: &Path, files: Vec<PartitionedFile>) -> Result<Dataset> {
+    // Files are already in path order. Copy the partition names once per dataset.
+    let columns = files.first().map(partition_keys).unwrap_or_default();
+    for file in files.iter().skip(1) {
+        if !file
+            .partition_values
+            .iter()
+            .map(|(key, _)| key)
+            .eq(&columns)
+        {
+            return Err(Error::InconsistentPartitioning(format!(
+                "expected partition keys {columns:?}, found {:?} at {}",
+                partition_keys(file),
+                file.path.display()
+            )));
         }
-
-        // 所有叶子文件的分区键集合必须一致，否则不是合法的分区数据集。
-        let keys: Vec<String> = kvs.iter().map(|(k, _)| k.clone()).collect();
-        match &cols {
-            None => cols = Some(keys),
-            Some(existing) if *existing != keys => {
-                return Err(Error::InconsistentPartitioning(format!(
-                    "expected partition keys {existing:?}, found {keys:?} at {}",
-                    path.display()
-                )));
-            }
-            _ => {}
-        }
-
-        files.push(PartitionedFile {
-            path,
-            partition_values: kvs,
-        });
     }
-
     Ok(Dataset {
         root: root.to_path_buf(),
-        partition_cols: cols.unwrap_or_default(),
+        partition_cols: columns,
         files,
     })
 }
 
-fn walk(dir: &Path, out: &mut Vec<PathBuf>) -> Result<()> {
-    let entries = std::fs::read_dir(dir).map_err(|e| Error::Io {
-        path: dir.to_path_buf(),
-        source: e,
+pub(crate) fn partition_keys(file: &PartitionedFile) -> Vec<String> {
+    file.partition_values
+        .iter()
+        .map(|(key, _)| key.clone())
+        .collect()
+}
+
+pub(crate) fn discover_files(
+    root: &Path,
+    mut validate: impl FnMut(&PartitionedFile) -> Result<()>,
+) -> Result<Vec<PartitionedFile>> {
+    let mut files = Vec::new();
+    walk(root, |path| {
+        let file = partitioned_file(root, path);
+        validate(&file)?;
+        files.push(file);
+        Ok(())
     })?;
-    for entry in entries {
-        let entry = entry.map_err(|e| Error::Io {
-            path: dir.to_path_buf(),
-            source: e,
-        })?;
-        let path = entry.path();
-        if path.is_dir() {
-            walk(&path, out)?;
-        } else if path.extension().and_then(|e| e.to_str()) == Some("parquet") {
-            out.push(path);
+    if files.is_empty() {
+        return Err(Error::EmptyDataset(root.to_owned()));
+    }
+    files.sort_unstable_by(|a, b| a.path.cmp(&b.path));
+    Ok(files)
+}
+
+fn partitioned_file(root: &Path, path: PathBuf) -> PartitionedFile {
+    let relative = path.strip_prefix(root).unwrap_or(&path);
+    let partition_values = relative
+        .parent()
+        .into_iter()
+        .flat_map(Path::components)
+        .filter_map(|component| match component {
+            std::path::Component::Normal(name) => name.to_str()?.split_once('='),
+            _ => None,
+        })
+        .map(|(key, value)| (key.to_owned(), value.to_owned()))
+        .collect();
+    PartitionedFile {
+        path,
+        partition_values,
+    }
+}
+
+// Prefer the type supplied by read_dir. Follow directory links and junctions
+// as before, and fall back to metadata when the type is unavailable.
+fn entry_path(
+    dir: &Path,
+    entry: std::io::Result<std::fs::DirEntry>,
+) -> Result<Option<(PathBuf, bool)>> {
+    let entry = entry.map_err(|source| Error::Io {
+        path: dir.to_owned(),
+        source,
+    })?;
+    let path = entry.path();
+    let is_dir = match entry.file_type() {
+        Ok(kind) if kind.is_dir() => true,
+        Ok(kind) if kind.is_file() => false,
+        _ => path.is_dir(),
+    };
+    Ok((is_dir || is_parquet(&path)).then_some((path, is_dir)))
+}
+
+fn entries(dir: &Path) -> Result<std::fs::ReadDir> {
+    std::fs::read_dir(dir).map_err(|source| Error::Io {
+        path: dir.to_owned(),
+        source,
+    })
+}
+
+// Descend to a real file, then give older branches (especially the root)
+// another turn before exhausting a large subtree. Bound extra open cursors.
+fn walk(root: &Path, mut visit: impl FnMut(PathBuf) -> Result<()>) -> Result<()> {
+    const MAX_DEFERRED: usize = 32;
+    let mut pending = VecDeque::from([(root.to_owned(), entries(root)?)]);
+    while !pending.is_empty() {
+        // Fall back to depth-first traversal at the limit.
+        let (mut dir, mut cursor) = if pending.len() >= MAX_DEFERRED {
+            pending.pop_back()
+        } else {
+            pending.pop_front()
+        }
+        .unwrap();
+        while let Some(entry) = cursor.next() {
+            let Some((path, is_dir)) = entry_path(&dir, entry)? else {
+                continue;
+            };
+            if is_dir {
+                pending.push_back((dir, cursor));
+                cursor = entries(&path)?;
+                dir = path;
+            } else {
+                visit(path)?;
+                if pending.len() >= MAX_DEFERRED {
+                    continue;
+                }
+                pending.push_back((dir, cursor));
+                break;
+            }
         }
     }
     Ok(())

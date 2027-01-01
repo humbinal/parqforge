@@ -1,12 +1,33 @@
 _version: 2
 
 # ── 标题栏 ──
+menu.file:
+  zh-CN: 文件
+  en: File
+menu.edit:
+  zh-CN: 编辑
+  en: Edit
+menu.help:
+  zh-CN: 帮助
+  en: Help
+menu.about:
+  zh-CN: 关于 ParqForge
+  en: About ParqForge
+menu.export:
+  zh-CN: "导出数据…"
+  en: "Export data…"
+menu.close_source:
+  zh-CN: 关闭当前文件
+  en: Close current file
+menu.close_window:
+  zh-CN: 关闭窗口
+  en: Close window
 titlebar.open_file:
   zh-CN: 打开文件
   en: Open file
 titlebar.open_dir:
-  zh-CN: 打开目录
-  en: Open folder
+  zh-CN: 打开分区目录
+  en: Open partition folder
 titlebar.show_sidebar:
   zh-CN: 显示分区栏
   en: Show partitions
@@ -22,36 +43,110 @@ tab.data:
   zh-CN: 数据
   en: Data
 tab.schema:
-  zh-CN: 元信息
+  zh-CN: 字段
+  en: Schema
+tab.metadata:
+  zh-CN: 元数据
   en: Metadata
+schema.copy_all:
+  zh-CN: 复制全部
+  en: Copy all
+schema.name:
+  zh-CN: 字段
+  en: Field
+schema.type:
+  zh-CN: 类型
+  en: Type
+schema.nullable:
+  zh-CN: 可空
+  en: Nullable
+schema.kind:
+  zh-CN: 来源
+  en: Source
+schema.data:
+  zh-CN: 数据
+  en: Data
+schema.partition:
+  zh-CN: 分区
+  en: Partition
+schema.encodings:
+  zh-CN: 编码
+  en: Encodings
 
 # ── 查找 ──
 find.tooltip:
-  zh-CN: 查找（数据）
-  en: Find (data)
+  zh-CN: 在当前预览中查找
+  en: Find in preview
+find.action:
+  zh-CN: 查找
+  en: Find
 find.placeholder:
-  zh-CN: 查找当前文件…
-  en: Search current file…
-find.prev:
-  zh-CN: 上一个
-  en: Previous
-find.next:
-  zh-CN: 下一个
-  en: Next
+  zh-CN: 查找预览数据…
+  en: Search preview…
 find.close:
   zh-CN: 关闭查找
   en: Close find
-find.no_match:
-  zh-CN: 无匹配
-  en: No matches
 
 # ── 单元格详情 ──
 cell.copy:
   zh-CN: 复制
   en: Copy
+cell.copied:
+  zh-CN: 已复制单元格值
+  en: Cell value copied
 cell.close:
   zh-CN: 关闭
   en: Close
+
+# ── 检查器 ──
+inspector.title:
+  zh-CN: 单元格检查器
+  en: Cell Inspector
+inspector.action:
+  zh-CN: 检查器
+  en: Inspector
+inspector.selected:
+  zh-CN: 选中单元格
+  en: Selected cell
+inspector.column_info:
+  zh-CN: 列信息
+  en: Column information
+inspector.empty:
+  zh-CN: 选择一个单元格，查看完整值和列信息
+  en: Select a cell to inspect its full value and column metadata
+inspector.row:
+  zh-CN: 第 %{n} 行
+  en: Row %{n}
+inspector.type:
+  zh-CN: 类型
+  en: Type
+inspector.type_details:
+  zh-CN: 查看原始类型
+  en: View original types
+inspector.physical_type:
+  zh-CN: Parquet 物理类型
+  en: Parquet physical type
+inspector.logical_type:
+  zh-CN: Parquet 逻辑注解
+  en: Parquet logical annotation
+inspector.nullable:
+  zh-CN: 可空
+  en: Nullable
+inspector.compression:
+  zh-CN: 压缩
+  en: Compression
+inspector.yes:
+  zh-CN: 是
+  en: "Yes"
+inspector.no:
+  zh-CN: 否
+  en: "No"
+inspector.show:
+  zh-CN: 显示检查器
+  en: Show inspector
+inspector.hide:
+  zh-CN: 隐藏检查器
+  en: Hide inspector
 
 # ── 内容区状态 ──
 content.loading:
@@ -61,18 +156,96 @@ content.error_title:
   zh-CN: 无法打开
   en: Cannot open
 content.empty:
-  zh-CN: 点击左上「打开文件 / 打开目录」，或将 .parquet 文件 / 分区目录拖入窗口，也可将 .parquet 关联到本程序后双击打开。
-  en: Click "Open file / Open folder" at the top-left, drag a .parquet file / partitioned folder into the window, or double-click a .parquet file associated with ParqForge.
+  zh-CN: 从「文件」菜单打开，或将 Parquet 文件或分区目录拖入窗口。
+  en: Open from the File menu, or drag a Parquet file or partition folder into this window.
 
 # ── 路径条 ──
+pathbar.copy:
+  zh-CN: "复制路径"
+  en: "Copy path"
+pathbar.copied:
+  zh-CN: "已复制路径"
+  en: "Path copied"
+content.copy_error:
+  zh-CN: "复制错误信息"
+  en: "Copy error"
 pathbar.no_file:
   zh-CN: 未打开文件
   en: No file open
 
 # ── 分区侧栏 ──
+sidebar.selected:
+  zh-CN: 已选 %{n} 个文件
+  en: "%{n} files selected"
+sidebar.copy_paths:
+  zh-CN: 复制完整路径
+  en: Copy full paths
+sidebar.copy_relative:
+  zh-CN: 复制相对路径
+  en: Copy relative paths
+sidebar.open_window:
+  zh-CN: 在新窗口打开此文件
+  en: Open this file in a new window
+sidebar.expand:
+  zh-CN: 展开分区
+  en: Expand partition
+sidebar.collapse:
+  zh-CN: 折叠分区
+  en: Collapse partition
+sidebar.all:
+  zh-CN: 全部数据
+  en: All data
+sidebar.one_file:
+  zh-CN: 1 个文件
+  en: 1 file
+sidebar.all_count:
+  zh-CN: "%{n} 个文件"
+  en: "%{n} files"
+metadata.dataset_title:
+  zh-CN: 数据集元数据
+  en: Dataset metadata
 sidebar.files:
   zh-CN: 文件（%{n}）
   en: Files (%{n})
+sidebar.filter:
+  zh-CN: 筛选分区文件…
+  en: Filter partition files…
+metadata.rows:
+  zh-CN: 总行数
+  en: Total rows
+metadata.partition_title:
+  zh-CN: 分区元数据
+  en: Partition metadata
+metadata.total_size:
+  zh-CN: 总大小
+  en: Total size
+metadata.title:
+  zh-CN: 文件元数据
+  en: File metadata
+metadata.size:
+  zh-CN: 文件大小
+  en: File size
+metadata.copy:
+  zh-CN: 复制摘要
+  en: Copy summary
+metadata.copied:
+  zh-CN: 已复制摘要
+  en: Summary copied
+metadata.columns:
+  zh-CN: 列数
+  en: Columns
+metadata.row_groups:
+  zh-CN: 行组
+  en: Row groups
+metadata.files:
+  zh-CN: 文件数
+  en: Files
+metadata.partitions:
+  zh-CN: 分区列
+  en: Partition columns
+metadata.unavailable:
+  zh-CN: 无法读取元数据
+  en: Metadata unavailable
 sidebar.expand_all:
   zh-CN: 全部展开
   en: Expand all
@@ -81,15 +254,90 @@ sidebar.collapse_all:
   en: Collapse all
 
 # ── 底部状态栏 ──
+status.one_row:
+  zh-CN: 1 行
+  en: 1 row
 status.rows:
   zh-CN: "%{n} 行"
   en: "%{n} rows"
 status.rows_truncated:
-  zh-CN: 前 %{shown} / 共 %{total} 行
+  zh-CN: 第 %{shown} 行 / 共 %{total} 行
   en: "%{shown} of %{total} rows"
+status.one_column:
+  zh-CN: 1 列
+  en: 1 column
 status.columns:
   zh-CN: "%{n} 列"
   en: "%{n} columns"
+status.one_row_group:
+  zh-CN: 1 个行组
+  en: 1 row group
+status.row_groups:
+  zh-CN: "%{n} 个行组"
+  en: "%{n} row groups"
+status.read_only:
+  zh-CN: 只读模式
+  en: Read-only
+status.one_selected_row:
+  zh-CN: 已选择 1 行
+  en: 1 row selected
+status.selected_rows:
+  zh-CN: 已选择 %{n} 行
+  en: "%{n} rows selected"
+status.selected_range:
+  zh-CN: 已选择 %{rows} 行 × %{cols} 列 · %{cells} 个单元格
+  en: "%{rows} × %{cols} selected · %{cells} cells"
+inspector.selection:
+  zh-CN: 已选区域
+  en: Selected range
+inspector.dimensions:
+  zh-CN: "%{rows} 行 × %{cols} 列"
+  en: "%{rows} × %{cols}"
+inspector.cells:
+  zh-CN: "%{n} 个单元格"
+  en: "%{n} cells"
+inspector.row_range:
+  zh-CN: 第 %{start} 至 %{end} 行
+  en: Rows %{start}–%{end}
+inspector.fields:
+  zh-CN: 涉及字段
+  en: Selected fields
+inspector.more:
+  zh-CN: 另有 %{n} 列
+  en: "%{n} more"
+grid.range:
+  zh-CN: 复制所选区域
+  en: Copy range
+grid.range_headers:
+  zh-CN: 复制所选区域（含列名）
+  en: Copy range with headers
+grid.too_large:
+  zh-CN: 复制内容超过 64 MiB，请缩小选区或按 Ctrl+E 导出数据。
+  en: Clipboard output exceeds 64 MiB. Select less data or press Ctrl+E to export.
+grid.rows:
+  zh-CN: 复制所选行
+  en: Copy selected rows
+grid.headers:
+  zh-CN: 复制行（含列名）
+  en: Copy rows with headers
+grid.array:
+  zh-CN: 复制为 JSON 数组
+  en: Copy as JSON array
+grid.csv:
+  zh-CN: 复制为 CSV
+  en: Copy as CSV
+grid.deselect:
+  zh-CN: 取消选择
+  en: Clear selection
+grid.copy_error:
+  zh-CN: 无法复制所选内容
+  en: Cannot copy selection
+status.no_selection:
+  zh-CN: 未选择单元格
+  en: No cell selected
+sidebar.dataset:
+  zh-CN: 数据集
+  en: Dataset
 status.read_ms:
   zh-CN: 读取 %{ms} ms
   en: Loaded in %{ms} ms
@@ -113,6 +361,30 @@ settings.theme:
 settings.language:
   zh-CN: 语言
   en: Language
+settings.density:
+  zh-CN: 内容密度
+  en: Content density
+density.compact:
+  zh-CN: 紧凑
+  en: Compact
+density.comfortable:
+  zh-CN: 舒适
+  en: Comfortable
+settings.accent:
+  zh-CN: 强调色
+  en: Accent color
+accent.indigo:
+  zh-CN: 靛蓝
+  en: Indigo
+accent.teal:
+  zh-CN: 青绿
+  en: Teal
+accent.violet:
+  zh-CN: 紫色
+  en: Violet
+accent.orange:
+  zh-CN: 橙色
+  en: Orange
 theme.system:
   zh-CN: 跟随系统
   en: System
@@ -152,3 +424,215 @@ about.update.offline_hint:
 about.update.releases:
   zh-CN: 打开下载页
   en: Open download page
+
+find.case:
+  zh-CN: "区分大小写"
+  en: "Match case"
+find.word:
+  zh-CN: "全词匹配"
+  en: "Whole word"
+find.exact:
+  zh-CN: "整格匹配"
+  en: "Match entire cell"
+find.prev:
+  zh-CN: "上一行（Shift+Enter）"
+  en: "Previous row (Shift+Enter)"
+find.next:
+  zh-CN: "下一行（Enter）"
+  en: "Next row (Enter)"
+grid.copied:
+  zh-CN: "已复制"
+  en: "Copied"
+grid.cell:
+  zh-CN: "复制单元格值"
+  en: "Copy cell"
+grid.row:
+  zh-CN: "复制整行"
+  en: "Copy row"
+grid.json:
+  zh-CN: "复制整行 JSON"
+  en: "Copy row as JSON"
+grid.name:
+  zh-CN: "复制列名"
+  en: "Copy column name"
+grid.kind:
+  zh-CN: "复制字段类型"
+  en: "Copy field type"
+grid.same:
+  zh-CN: "查找相同值"
+  en: "Find matching values"
+grid.inspect:
+  zh-CN: "在检查器中查看"
+  en: "Show in inspector"
+grid.asc:
+  zh-CN: "升序排列"
+  en: "Sort ascending"
+grid.desc:
+  zh-CN: "降序排列"
+  en: "Sort descending"
+grid.clear:
+  zh-CN: "清除排序"
+  en: "Clear sorting"
+grid.pin:
+  zh-CN: "固定到此列"
+  en: "Freeze through this column"
+grid.unpin:
+  zh-CN: "取消固定"
+  en: "Unfreeze columns"
+grid.pin_limit:
+  zh-CN: "空间不足，已限制固定列数"
+  en: "Not enough room to freeze all requested columns"
+grid.fit:
+  zh-CN: "自动调整列宽"
+  en: "Fit column to content"
+
+export.title:
+  zh-CN: "导出数据"
+  en: "Export data"
+export.source:
+  zh-CN: "数据源"
+  en: "Source"
+export.scope:
+  zh-CN: "导出范围"
+  en: "Scope"
+export.file:
+  zh-CN: "当前文件"
+  en: "Current file"
+export.partition:
+  zh-CN: "当前分区"
+  en: "Current partition"
+export.dataset:
+  zh-CN: "整个数据集"
+  en: "Entire dataset"
+export.page:
+  zh-CN: "当前页"
+  en: "Current page"
+export.matches:
+  zh-CN: "当前页匹配结果"
+  en: "Matches on this page"
+export.rows:
+  zh-CN: "所选行"
+  en: "Selected rows"
+export.range:
+  zh-CN: "所选区域"
+  en: "Selected range"
+export.all_rows:
+  zh-CN: "全部行"
+  en: "All rows"
+export.original:
+  zh-CN: "按原始顺序导出全部行，忽略当前页的查找和排序。"
+  en: "Exports all rows in source order, ignoring page filters and sorting."
+export.format:
+  zh-CN: "导出格式"
+  en: "Format"
+export.fields:
+  zh-CN: "导出字段"
+  en: "Columns"
+export.pick_fields:
+  zh-CN: "选择导出字段"
+  en: "Select columns to export"
+export.cancel_fields:
+  zh-CN: "取消并返回导出设置"
+  en: "Cancel and return to export settings"
+export.writing:
+  zh-CN: "正在导出"
+  en: "Exporting data"
+export.loading:
+  zh-CN: "读取字段中…"
+  en: "Reading columns…"
+export.field_count:
+  zh-CN: "已选 %{n} / %{total} 列"
+  en: "%{n} of %{total} selected"
+export.search:
+  zh-CN: "搜索字段名称"
+  en: "Search column names"
+export.all:
+  zh-CN: "全选"
+  en: "Select all"
+export.none:
+  zh-CN: "全不选"
+  en: "Clear all"
+export.invert:
+  zh-CN: "反选"
+  en: "Invert"
+export.back:
+  zh-CN: "确定"
+  en: "Apply"
+export.advanced:
+  zh-CN: "高级选项"
+  en: "Advanced options"
+export.header:
+  zh-CN: "包含列名"
+  en: "Include header"
+export.bom:
+  zh-CN: "UTF-8 带 BOM（适用于 Excel）"
+  en: "UTF-8 with BOM (Excel)"
+export.separator:
+  zh-CN: "分隔符"
+  en: "Delimiter"
+export.comma:
+  zh-CN: "逗号"
+  en: "Comma"
+export.tab:
+  zh-CN: "制表符"
+  en: "Tab"
+export.semicolon:
+  zh-CN: "分号"
+  en: "Semicolon"
+export.indent:
+  zh-CN: "每条记录换行并缩进"
+  en: "Indent each record on a new line"
+export.path:
+  zh-CN: "保存位置"
+  en: "Save to"
+export.browse:
+  zh-CN: "浏览…"
+  en: "Browse…"
+export.cancel:
+  zh-CN: "取消"
+  en: "Cancel"
+export.start:
+  zh-CN: "导出"
+  en: "Export"
+export.stop:
+  zh-CN: "取消导出"
+  en: "Cancel export"
+export.stopping:
+  zh-CN: "正在取消…"
+  en: "Cancelling…"
+export.exists:
+  zh-CN: "文件已存在。确认替换此文件？"
+  en: "A file already exists at this location. Replace it?"
+export.replace:
+  zh-CN: "替换"
+  en: "Replace"
+export.done:
+  zh-CN: "导出完成"
+  en: "Export complete"
+export.finish:
+  zh-CN: "完成"
+  en: "Done"
+export.reveal:
+  zh-CN: "打开所在目录"
+  en: "Show in folder"
+export.failed:
+  zh-CN: "导出失败"
+  en: "Export failed"
+export.invalid:
+  zh-CN: "请输入完整的 .%{ext} 保存路径，不能覆盖源文件。"
+  en: "Enter a full path ending in .%{ext} that differs from the source file."
+export.browse_error:
+  zh-CN: "无法打开保存对话框，请直接输入文件路径。"
+  en: "Cannot open the save dialog. Enter a file path instead."
+export.search_pending:
+  zh-CN: "请等待当前页查找完成后再导出。"
+  en: "Wait for the page search to finish before exporting."
+export.no_fields:
+  zh-CN: 没有匹配的字段
+  en: No matching columns
+export.range_action:
+  zh-CN: 导出所选区域…
+  en: Export selected range…
+export.rows_action:
+  zh-CN: 导出所选行…
+  en: Export selected rows…

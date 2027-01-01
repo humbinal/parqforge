@@ -19,6 +19,7 @@ fn main() {
     embed_ico(out);
 
     println!("cargo:rerun-if-changed=src/branding/draw.rs");
+    println!("cargo:rerun-if-changed=locales");
     println!("cargo:rerun-if-changed=build.rs");
 }
 
@@ -49,9 +50,10 @@ fn embed_ico(out: &Path) {
     // WiX needs the actual .ico file.  Keep a copy beside the release binary
     // so cargo-wix can use it without embedding the whole ParqForge.exe as an
     // Icon stream in the MSI.
+    // Cargo may put the package name and hash in separate directories.
     let profile_dir = out
-        .parent()
-        .and_then(Path::parent)
+        .ancestors()
+        .find(|dir| dir.file_name().is_some_and(|name| name == "build"))
         .and_then(Path::parent)
         .expect("resolve Cargo profile directory");
     std::fs::copy(&ico_path, profile_dir.join("ParqForge.ico"))
@@ -59,10 +61,26 @@ fn embed_ico(out: &Path) {
 
     // 显式覆盖版本资源字符串：否则 winresource 默认用包名 parqforge-desktop 填
     // ProductName/FileDescription，导致「打开方式」/文件属性/任务管理器显示 parqforge-desktop。
+    // GPUI Fast embeds the Windows manifest (Common Controls v6 and PerMonitorV2).
     winresource::WindowsResource::new()
         .set_icon(ico_path.to_str().expect("ico path utf8"))
         .set("ProductName", "ParqForge")
         .set("FileDescription", "ParqForge")
+        // Explorer resolves MUIVerb 101. Use neutral sublanguages for all English and Chinese locales.
+        .append_rc_content(
+            r#"
+LANGUAGE 9, 0
+STRINGTABLE
+BEGIN
+    101 "Open with ParqForge"
+END
+LANGUAGE 4, 0
+STRINGTABLE
+BEGIN
+    101 "使用 ParqForge 打开"
+END
+"#,
+        )
         .compile()
-        .expect("embed icon");
+        .expect("embed Windows resources");
 }

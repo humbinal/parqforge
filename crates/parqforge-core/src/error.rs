@@ -10,8 +10,12 @@ pub enum Error {
         source: std::io::Error,
     },
 
-    #[error(transparent)]
-    Parquet(#[from] parquet::errors::ParquetError),
+    #[error("cannot read Parquet file {path}: {source}")]
+    Parquet {
+        path: PathBuf,
+        #[source]
+        source: parquet::errors::ParquetError,
+    },
 
     #[error(transparent)]
     Arrow(#[from] arrow::error::ArrowError),
@@ -24,6 +28,12 @@ pub enum Error {
 
     #[error("inconsistent partitioning: {0}")]
     InconsistentPartitioning(String),
+
+    #[error("incompatible dataset schema in {path}: {reason}")]
+    DatasetSchema { path: PathBuf, reason: String },
+
+    #[error("invalid column selection: {0}")]
+    ColumnSelection(String),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
