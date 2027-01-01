@@ -16,36 +16,6 @@ pub(crate) struct WindowPlacement {
     pub maximized: bool,
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn loads_existing_preferences_and_round_trips_window_state() {
-        let mut settings: Settings = toml::from_str("theme = 'dark'\nlanguage = 'en'\n").unwrap();
-        assert_eq!(settings.theme, "dark");
-        assert_eq!(settings.export.format, FileFormat::Csv);
-        assert!(!settings.export.bom && settings.export.header);
-        settings.export.bom = true;
-        settings.export.format = FileFormat::Json;
-        settings.export.indent = true;
-        assert!(settings.window.is_none());
-        settings.window = Some(WindowPlacement {
-            x: -1000.,
-            y: 60.,
-            width: 900.,
-            height: 650.,
-            maximized: true,
-        });
-        let saved: Settings = toml::from_str(&toml::to_string(&settings).unwrap()).unwrap();
-        assert_eq!(saved.window, settings.window);
-        assert_eq!(saved.export.format, FileFormat::Json);
-        assert!(saved.export.bom);
-        assert!(saved.export.indent);
-        assert_eq!(saved.language, "en");
-    }
-}
-
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -140,5 +110,35 @@ impl Default for ExportPreferences {
             header: true,
             indent: false,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn loads_existing_preferences_and_round_trips_window_state() {
+        let mut settings: Settings = toml::from_str("theme = 'dark'\nlanguage = 'en'\n").unwrap();
+        assert_eq!(settings.theme, "dark");
+        assert_eq!(settings.export.format, FileFormat::Csv);
+        assert!(!settings.export.bom && settings.export.header);
+        settings.export.bom = true;
+        settings.export.format = FileFormat::Json;
+        settings.export.indent = true;
+        assert!(settings.window.is_none());
+        settings.window = Some(WindowPlacement {
+            x: -1000.,
+            y: 60.,
+            width: 900.,
+            height: 650.,
+            maximized: true,
+        });
+        let saved: Settings = toml::from_str(&toml::to_string(&settings).unwrap()).unwrap();
+        assert_eq!(saved.window, settings.window);
+        assert_eq!(saved.export.format, FileFormat::Json);
+        assert!(saved.export.bom);
+        assert!(saved.export.indent);
+        assert_eq!(saved.language, "en");
     }
 }
